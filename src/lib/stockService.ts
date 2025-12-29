@@ -201,6 +201,180 @@ export async function recordStockMovement(input: RecordMovementInput) {
   return movementRef.id;
 }
 
+// ============ NEW FUNCTIONS ============
 
+// Category Type
+export type Category = {
+  id: string;
+  name: string;
+  description?: string;
+  color?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+};
 
+// Stock Transfer Type
+export type StockTransfer = {
+  id: string;
+  productId: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  quantity: number;
+  status: 'pending' | 'completed' | 'cancelled';
+  note?: string;
+  createdAt?: Timestamp;
+  createdBy?: {
+    uid: string;
+    displayName?: string | null;
+    email?: string | null;
+  };
+};
+
+// Add Category
+export async function addCategory(input: { name: string; description?: string; color?: string }) {
+  if (!input.name?.trim()) throw new Error("กรุณาใส่ชื่อหมวดหมู่");
+
+  const ref = await addDoc(collection(db, COL.categories), {
+    name: input.name.trim(),
+    description: input.description?.trim() || "",
+    color: input.color || "#3b82f6",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  return ref.id;
+}
+
+// Update Category
+export async function updateCategory(id: string, input: { name?: string; description?: string; color?: string }) {
+  const ref = doc(db, COL.categories, id);
+  const updates: any = { updatedAt: serverTimestamp() };
+  if (input.name !== undefined) updates.name = input.name.trim();
+  if (input.description !== undefined) updates.description = input.description.trim();
+  if (input.color !== undefined) updates.color = input.color;
+
+  await setDoc(ref, updates, { merge: true });
+}
+
+// Delete Category
+export async function deleteCategory(id: string) {
+  const { deleteDoc } = await import("firebase/firestore");
+  await deleteDoc(doc(db, COL.categories, id));
+}
+
+// Update Product
+export async function updateProduct(id: string, input: Partial<AddProductInput>) {
+  const ref = doc(db, COL.products, id);
+  const updates: any = { updatedAt: serverTimestamp() };
+
+  if (input.name !== undefined) updates.name = input.name.trim();
+  if (input.category !== undefined) updates.category = input.category.trim();
+  if (input.unit !== undefined) updates.unit = input.unit.trim();
+  if (input.costPrice !== undefined) updates.costPrice = Number(input.costPrice);
+  if (input.minStock !== undefined) updates.minStock = Number(input.minStock);
+
+  await setDoc(ref, updates, { merge: true });
+}
+
+// Delete Product (soft delete)
+export async function deleteProduct(id: string) {
+  const ref = doc(db, COL.products, id);
+  await setDoc(ref, { isActive: false, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// Transfer Stock Between Warehouses
+export async function transferStock(input: {
+  productId: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  quantity: number;
+  note?: string;
+  user: User;
+}) {
+  const { productId, fromWarehouseId, toWarehouseId, quantity, user } = input;
+
+  if (!productId) throw new Error("กรุณาเลือกสินค้า");
+  if (!fromWarehouseId) throw new Error("กรุณาเลือกคลังต้นทาง");
+  if (!toWarehouseId) throw new Error("กรุณาเลือกคลังปลายทาง");
+  if (fromWarehouseId === toWarehouseId) throw new Error("คลังต้นทางและปลายทางต้องไม่เหมือนกัน");
+  if (!quantity || quantity <= 0) throw new Error("จำนวนต้องมากกว่า 0");
+
+  const fromStockId = stockCurrentDocId(fromWarehouseId, productId);
+  const toStockId = stockCurrentDocId(toWarehouseId, productId);
+  const fromStockRef = doc(db, COL.stockCurrent, fromStockId);
+  const toStockRef = doc(db, COL.stockCurrent, toStockId);
+  const transferRef = doc(collection(db, COL.stockTransfers));
+
+  await runTransaction(db, async (tx) => {
+    // Check source stock
+    const fromSnap = await tx.get(fromStockRef);
+    const fromQty = fromSnap.exists() ? Number(fromSnap.data().quantity ?? 0) : 0;
+
+    if (fromQty < quantity) throw new Error(`สต็อกไม่พอ (มี ${fromQty} ต้องการ ${quantity})`);
+
+    // Get destination stock
+    const toSnap = await tx.get(toStockRef);
+    const toQty = toSnap.exists() ? Number(toSnap.data().quantity ?? 0) : 0;
+
+    // Update source (decrease)
+    tx.set(fromStockRef, {
+      productId,
+      warehouseId: fromWarehouseId,
+      quantity: fromQty - quantity,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+
+    // Update destination (increase)
+    tx.set(toStockRef, {
+      productId,
+      warehouseId: toWarehouseId,
+      quantity: toQty + quantity,
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+
+    // Create transfer record
+    tx.set(transferRef, {
+      productId,
+      fromWarehouseId,
+      toWarehouseId,
+      quantity,
+      status: 'completed',
+      note: input.note?.trim() || "",
+      createdAt: serverTimestamp(),
+      createdBy: {
+        uid: user.uid,
+        displayName: user.displayName ?? null,
+        email: user.email ?? null,
+      },
+    });
+
+    // Create movement records for audit trail
+    const outRef = doc(collection(db, COL.stockMovements));
+    const inRef = doc(collection(db, COL.stockMovements));
+
+    tx.set(outRef, {
+      productId,
+      warehouseId: fromWarehouseId,
+      type: "OUT",
+      quantity,
+      reference: `TRANSFER-${transferRef.id.slice(0, 8)}`,
+      note: `โอนไป ${toWarehouseId}`,
+      createdAt: serverTimestamp(),
+      createdBy: { uid: user.uid, displayName: user.displayName, email: user.email },
+    });
+
+    tx.set(inRef, {
+      productId,
+      warehouseId: toWarehouseId,
+      type: "IN",
+      quantity,
+      reference: `TRANSFER-${transferRef.id.slice(0, 8)}`,
+      note: `รับจาก ${fromWarehouseId}`,
+      createdAt: serverTimestamp(),
+      createdBy: { uid: user.uid, displayName: user.displayName, email: user.email },
+    });
+  });
+
+  return transferRef.id;
+}
 

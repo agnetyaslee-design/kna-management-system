@@ -42,6 +42,10 @@ export type Order = {
   shippingAddress?: string;
   trackingNumber?: string;
   notes?: string;
+  // Marketing tracking
+  campaignId?: string;
+  campaignName?: string;
+  leadId?: string;
   orderedAt?: Timestamp;
   shippedAt?: Timestamp;
   deliveredAt?: Timestamp;
@@ -65,6 +69,10 @@ export type CreateOrderInput = {
   shippingAddress?: string;
   notes?: string;
   user: User;
+  // Marketing tracking
+  campaignId?: string;
+  campaignName?: string;
+  leadId?: string;
 };
 
 function generateOrderNumber(): string {
@@ -89,7 +97,7 @@ export async function createOrder(input: CreateOrderInput) {
 
   // Use transaction to create order and update stock
   const orderRef = doc(collection(db, COL.orders));
-  
+
   await runTransaction(db, async (tx) => {
     // Check stock availability for all items
     for (const item of input.items) {
@@ -97,7 +105,7 @@ export async function createOrder(input: CreateOrderInput) {
       const stockRef = doc(db, COL.stockCurrent, stockId);
       const stockSnap = await tx.get(stockRef);
       const currentQty = stockSnap.exists() ? Number(stockSnap.data().quantity ?? 0) : 0;
-      
+
       if (currentQty < item.quantity) {
         throw new Error(`สต็อก "${item.productName}" ไม่พอ (มี ${currentQty} ต้องการ ${item.quantity})`);
       }
@@ -107,7 +115,7 @@ export async function createOrder(input: CreateOrderInput) {
     for (const item of input.items) {
       const stockId = stockCurrentDocId(input.warehouseId, item.productId);
       const stockRef = doc(db, COL.stockCurrent, stockId);
-      
+
       tx.update(stockRef, {
         quantity: increment(-item.quantity),
         updatedAt: serverTimestamp(),
@@ -148,6 +156,10 @@ export async function createOrder(input: CreateOrderInput) {
       warehouseId: input.warehouseId,
       shippingAddress: input.shippingAddress || "",
       notes: input.notes || "",
+      // Marketing tracking
+      campaignId: input.campaignId || null,
+      campaignName: input.campaignName || null,
+      leadId: input.leadId || null,
       orderedAt: serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -157,6 +169,16 @@ export async function createOrder(input: CreateOrderInput) {
         email: input.user.email ?? null,
       },
     });
+
+    // Update campaign stats if order came from marketing
+    if (input.campaignId) {
+      const campaignRef = doc(db, COL.marketingCampaigns, input.campaignId);
+      tx.update(campaignRef, {
+        orders: increment(1),
+        revenue: increment(total),
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     // Update clinic stats
     const clinicRef = doc(db, COL.clinics, input.clinicId);
@@ -177,7 +199,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, ex
     status,
     updatedAt: serverTimestamp(),
   };
-  
+
   if (status === "shipped") {
     updates.shippedAt = serverTimestamp();
     if (extras?.trackingNumber) updates.trackingNumber = extras.trackingNumber;
@@ -185,7 +207,7 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, ex
   if (status === "delivered") {
     updates.deliveredAt = serverTimestamp();
   }
-  
+
   await updateDoc(ref, updates);
 }
 
@@ -239,6 +261,7 @@ export function getPaymentStatusColor(status: PaymentStatus): string {
   };
   return colors[status] || "bg-gray-100 text-gray-800";
 }
+
 
 
 

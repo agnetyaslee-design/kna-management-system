@@ -1,11 +1,20 @@
+/* src/app/globals.css */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
-  @apply bg-slate-50 text-slate-900;
+  /* เปลี่ยนพื้นหลังให้มี Gradient อ่อนๆ ดูพรีเมียมขึ้น */
+  @apply bg-gradient-to-br from-slate-50 via-gray-50 to-blue-50 text-slate-900 min-h-screen;
 }
 
-
-
-
+/* เพิ่ม Custom Class สำหรับการ์ดลอยๆ (Glass Effect) */
+@layer components {
+  .card-glass {
+    @apply bg-white/80 backdrop-blur-md border border-white/50 shadow-sm rounded-2xl;
+  }
+  
+  .card-hover {
+    @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-blue-200;
+  }
+}

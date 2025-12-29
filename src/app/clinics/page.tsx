@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
+import Link from 'next/link';
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
 import {
@@ -16,6 +17,8 @@ import {
   type Region,
 } from "@/lib/clinicService";
 import type { TeamMember } from "@/lib/teamService";
+
+
 
 function thb(n: number) {
   return new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(n || 0);
@@ -423,7 +426,9 @@ export default function ClinicsPage() {
 
             <div className="mt-3 pt-3 border-t flex items-center justify-between">
               <span className="text-xs text-slate-400">{getRegionLabel(clinic.region)}</span>
-              <button className="text-xs text-blue-600 hover:underline">ดูรายละเอียด</button>
+              <Link href={`/clinics/${clinic.id}`} className="text-xs text-blue-600 hover:underline">
+                ดูรายละเอียด
+              </Link>
             </div>
           </div>
         ))}

@@ -41,26 +41,24 @@ type StatCardProps = {
   href?: string;
 };
 
-function StatCard({ label, value, subtext, icon, color, href }: StatCardProps) {
-  const content = (
-    <div className={`rounded-2xl border bg-white p-5 shadow-sm transition-all hover:shadow-md ${href ? "cursor-pointer" : ""}`}>
-      <div className="flex items-start justify-between">
+function StatCard({ label, value, subtext, icon, color }: any) {
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-white p-6 shadow-[0_2px_10px_-3px_rgba(6,81,237,0.1)] transition-all hover:shadow-[0_8px_30px_-4px_rgba(6,81,237,0.15)] border border-slate-100">
+      {/* Background Decoration */}
+      <div className={`absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 ${color}`}></div>
+      
+      <div className="relative flex justify-between items-start">
         <div>
-          <div className="text-xs font-medium text-slate-500">{label}</div>
-          <div className="mt-1 text-2xl font-bold text-slate-800">{value}</div>
-          {subtext && <div className="mt-1 text-xs text-slate-400">{subtext}</div>}
+          <p className="text-sm font-medium text-slate-500 mb-1">{label}</p>
+          <h3 className="text-3xl font-bold text-slate-800 tracking-tight">{value}</h3>
+          {subtext && <p className="mt-2 text-xs font-medium text-slate-400">{subtext}</p>}
         </div>
-        <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${color} text-2xl`}>
+        <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${color} bg-opacity-20 text-2xl shadow-sm`}>
           {icon}
         </div>
       </div>
     </div>
   );
-  
-  if (href) {
-    return <Link href={href}>{content}</Link>;
-  }
-  return content;
 }
 
 export default function DashboardPage() {

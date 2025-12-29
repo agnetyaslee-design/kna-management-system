@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
+import { usePermissions } from "@/lib/usePermissions";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
 import {
@@ -17,6 +18,7 @@ import {
 
 export default function TeamPage() {
   const { user, loading } = useAuth();
+  const { team, hasPermission } = usePermissions();
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -43,8 +45,8 @@ export default function TeamPage() {
     return () => unsubTeam();
   }, [user]);
 
-  const filteredMembers = filterTeam === "all" 
-    ? teamMembers 
+  const filteredMembers = filterTeam === "all"
+    ? teamMembers
     : teamMembers.filter((m) => m.team === filterTeam);
 
   const salesCount = teamMembers.filter((m) => m.team === "sales").length;
@@ -94,12 +96,15 @@ export default function TeamPage() {
           <h1 className="text-2xl font-bold text-slate-800">👥 ทีมงาน</h1>
           <p className="text-slate-500">พนักงานทั้งหมด {teamMembers.length} คน</p>
         </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="rounded-xl bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700"
-        >
-          + เพิ่มพนักงาน
-        </button>
+        {/* แสดงปุ่มเฉพาะ Operations/Management ที่มีสิทธิ์ team.edit */}
+        {hasPermission("team.edit") && (
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="rounded-xl bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700"
+          >
+            + เพิ่มพนักงาน
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -234,9 +239,8 @@ export default function TeamPage() {
         {filteredMembers.map((member) => (
           <div
             key={member.id}
-            className={`rounded-2xl border bg-white p-5 shadow-sm transition-all hover:shadow-md ${
-              !member.isActive ? "opacity-60" : ""
-            }`}
+            className={`rounded-2xl border bg-white p-5 shadow-sm transition-all hover:shadow-md ${!member.isActive ? "opacity-60" : ""
+              }`}
           >
             <div className="flex items-start gap-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-xl font-bold text-white">
@@ -266,12 +270,17 @@ export default function TeamPage() {
               <span className={`text-xs font-medium ${member.isActive ? "text-green-600" : "text-slate-400"}`}>
                 {member.isActive ? "✓ Active" : "Inactive"}
               </span>
-              <button
-                onClick={() => toggleActive(member)}
-                className="text-xs text-slate-500 hover:text-slate-700"
-              >
-                {member.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}
-              </button>
+              {/* แสดงปุ่มปิดใช้งานเฉพาะ Operations เท่านั้น */}
+              {team === "operations" ? (
+                <button
+                  onClick={() => toggleActive(member)}
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  {member.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}
+                </button>
+              ) : (
+                <span className="text-xs text-slate-400">เฉพาะ Operations</span>
+              )}
             </div>
           </div>
         ))}
