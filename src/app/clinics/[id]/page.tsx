@@ -100,7 +100,7 @@ export default function ClinicDetailPage() {
   const totalSpent = clinic.totalRevenue || 0;
   const totalOrders = clinic.totalOrders || 0;
   // Calculate completed orders from actual orders list or fallback
-  const completedOrders = orders.filter(o => o.status === 'delivered' || o.status === 'completed' || o.status === 'shipped').length;
+  const completedOrders = orders.filter(o => o.status === 'delivered' || o.status === 'shipped').length;
 
   return (
     <AppLayout>
