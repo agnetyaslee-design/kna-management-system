@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { Suspense, useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, orderBy, where, doc, updateDoc } from 'firebase/firestore';
@@ -30,6 +30,23 @@ const STATUS_CONFIG: Record<TaskStatus, { label: string; icon: any; color: strin
 };
 
 export default function ProjectWorkspacePage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="h-screen w-full bg-slate-950 flex items-center justify-center">
+                    <div className="text-white text-center">
+                        <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+                        <p>Loading Projects...</p>
+                    </div>
+                </div>
+            }
+        >
+            <ProjectWorkspaceContent />
+        </Suspense>
+    );
+}
+
+function ProjectWorkspaceContent() {
     const searchParams = useSearchParams();
     const projectId = searchParams.get('id');
     const { user, loading: authLoading } = useAuth();

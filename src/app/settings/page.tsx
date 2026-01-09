@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/useAuth";
 import { usePermissions } from "@/lib/usePermissions";
@@ -37,6 +37,20 @@ const defaultSettings: UserSettings = {
 };
 
 export default function SettingsPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center">
+                    <div className="text-sm text-slate-600">กำลังโหลด...</div>
+                </div>
+            }
+        >
+            <SettingsContent />
+        </Suspense>
+    );
+}
+
+function SettingsContent() {
     const searchParams = useSearchParams();
     const { user, loading } = useAuth();
     const { user: userProfile, team } = usePermissions();
