@@ -57,7 +57,7 @@ export default function AnalyticsPage() {
 
             const monthOrders = orders.filter(o => {
                 if (!o.createdAt) return false;
-                const d = typeof o.createdAt.toDate === "function" ? o.createdAt.toDate() : new Date(o.createdAt);
+                const d = typeof (o.createdAt as any).toDate === "function" ? (o.createdAt as any).toDate() : new Date(o.createdAt as any);
                 return d.getMonth() === month && d.getFullYear() === year;
             });
 
@@ -71,12 +71,12 @@ export default function AnalyticsPage() {
         // Current month vs Previous month
         const thisMonthOrders = orders.filter(o => {
             if (!o.createdAt) return false;
-            const d = typeof o.createdAt.toDate === "function" ? o.createdAt.toDate() : new Date(o.createdAt);
+            const d = typeof (o.createdAt as any).toDate === "function" ? (o.createdAt as any).toDate() : new Date(o.createdAt as any);
             return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
         });
         const lastMonthOrders = orders.filter(o => {
             if (!o.createdAt) return false;
-            const d = typeof o.createdAt.toDate === "function" ? o.createdAt.toDate() : new Date(o.createdAt);
+            const d = typeof (o.createdAt as any).toDate === "function" ? (o.createdAt as any).toDate() : new Date(o.createdAt as any);
             const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
             const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
             return d.getMonth() === prevMonth && d.getFullYear() === prevYear;
@@ -115,7 +115,7 @@ export default function AnalyticsPage() {
         const dayLabels = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
         orders.forEach(o => {
             if (!o.createdAt) return;
-            const d = typeof o.createdAt.toDate === "function" ? o.createdAt.toDate() : new Date(o.createdAt);
+            const d = typeof (o.createdAt as any).toDate === "function" ? (o.createdAt as any).toDate() : new Date(o.createdAt as any);
             dayStats[d.getDay()] += o.total || 0;
         });
 

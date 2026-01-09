@@ -193,7 +193,7 @@ export default function SalesPage() {
     const now = new Date();
     const thisMonth = orders.filter(o => {
       if (!o.createdAt) return false;
-      const d = typeof o.createdAt.toDate === "function" ? o.createdAt.toDate() : new Date(o.createdAt);
+      const d = typeof (o.createdAt as any).toDate === "function" ? (o.createdAt as any).toDate() : new Date(o.createdAt as any);
       return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
     });
     const thisMonthSales = thisMonth.reduce((sum, o) => sum + (o.total || 0), 0);

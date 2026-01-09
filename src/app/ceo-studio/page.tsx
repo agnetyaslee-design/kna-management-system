@@ -6,12 +6,15 @@ import {
     Check, Edit3, Zap, Clock, AlertTriangle, History, ChevronDown,
     Linkedin, Facebook, Play, Youtube, X, Eye, EyeOff,
     Target, MessageSquare, TrendingUp, Shield, Volume2,
-    Save, FolderOpen, Plus, Loader2, FileText, ChevronRight
+    Save, FolderOpen, Plus, Loader2, FileText, ChevronRight,
+    Calendar, Copy, CheckCircle2
 } from 'lucide-react';
 import {
     saveContent, listContents, loadContent,
     CEOContent, platformsToString, stringToPlatforms
 } from '@/lib/ceoStudioService';
+import { generateContent, generateContentMock, type GeneratedContent } from '@/lib/aiService';
+import { useVoiceRecognition, useAudioVisualizer } from '@/lib/useVoiceRecognition';
 
 // --- Types ---
 type Persona = 'visionary' | 'strategic' | 'market';
@@ -247,6 +250,140 @@ function StatusBadge({ status }: { status: ApprovalStatus }) {
     );
 }
 
+// --- Schedule Modal ---
+function ScheduleModal({
+    isOpen,
+    onClose,
+    scheduledDate,
+    scheduledTime,
+    onDateChange,
+    onTimeChange,
+    onSchedule,
+    platforms
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    scheduledDate: string;
+    scheduledTime: string;
+    onDateChange: (date: string) => void;
+    onTimeChange: (time: string) => void;
+    onSchedule: () => void;
+    platforms: Set<Platform>;
+}) {
+    if (!isOpen) return null;
+
+    const minDate = new Date().toISOString().split('T')[0];
+
+    return (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
+            <div className="bg-slate-900 border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+                <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                        <Calendar className="w-5 h-5 text-pink-400" />
+                        ตั้งเวลาโพสต์
+                    </h3>
+                    <button
+                        onClick={onClose}
+                        className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
+                    >
+                        <X className="w-5 h-5 text-slate-400" />
+                    </button>
+                </div>
+
+                <div className="space-y-4">
+                    {/* Platforms to post */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-400 mb-2 uppercase tracking-wider">
+                            แพลตฟอร์มที่จะโพสต์
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                            {Array.from(platforms).map(p => {
+                                const plat = PLATFORMS[p];
+                                const Icon = plat.icon;
+                                return (
+                                    <span key={p} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-white ${plat.color}`}>
+                                        <Icon className="w-4 h-4" />
+                                        {plat.label}
+                                    </span>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* Date Picker */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-400 mb-2 uppercase tracking-wider">
+                            วันที่
+                        </label>
+                        <input
+                            type="date"
+                            value={scheduledDate}
+                            onChange={(e) => onDateChange(e.target.value)}
+                            min={minDate}
+                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-pink-500/50 focus:ring-1 focus:ring-pink-500/20"
+                        />
+                    </div>
+
+                    {/* Time Picker */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-400 mb-2 uppercase tracking-wider">
+                            เวลา
+                        </label>
+                        <input
+                            type="time"
+                            value={scheduledTime}
+                            onChange={(e) => onTimeChange(e.target.value)}
+                            className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white focus:outline-none focus:border-pink-500/50 focus:ring-1 focus:ring-pink-500/20"
+                        />
+                    </div>
+
+                    {/* Quick Time Options */}
+                    <div>
+                        <label className="block text-xs font-medium text-slate-400 mb-2 uppercase tracking-wider">
+                            เวลายอดนิยม
+                        </label>
+                        <div className="grid grid-cols-3 gap-2">
+                            {['09:00', '12:00', '18:00'].map(time => (
+                                <button
+                                    key={time}
+                                    onClick={() => onTimeChange(time)}
+                                    className={`px-3 py-2 rounded-lg text-sm transition-colors ${scheduledTime === time
+                                        ? 'bg-pink-500/20 text-pink-300 border border-pink-500/30'
+                                        : 'bg-white/5 text-slate-400 hover:bg-white/10'
+                                        }`}
+                                >
+                                    {time}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-3 mt-6">
+                    <button
+                        onClick={onClose}
+                        className="flex-1 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl transition-colors"
+                    >
+                        ยกเลิก
+                    </button>
+                    <button
+                        onClick={onSchedule}
+                        disabled={!scheduledDate || !scheduledTime}
+                        className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-all ${scheduledDate && scheduledTime
+                            ? 'bg-pink-500 hover:bg-pink-600 text-white shadow-lg shadow-pink-500/25'
+                            : 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                            }`}
+                    >
+                        <Calendar className="w-4 h-4" />
+                        ตั้งเวลา
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // --- Content History Sidebar ---
 function ContentHistorySidebar({
     contents,
@@ -294,8 +431,8 @@ function ContentHistorySidebar({
                             key={content.id}
                             onClick={() => onLoad(content)}
                             className={`w-full text-left p-3 rounded-xl transition-all group ${selectedId === content.id
-                                    ? 'bg-pink-500/20 border border-pink-500/30'
-                                    : 'bg-white/5 hover:bg-white/10 border border-transparent'
+                                ? 'bg-pink-500/20 border border-pink-500/30'
+                                : 'bg-white/5 hover:bg-white/10 border border-transparent'
                                 }`}
                         >
                             <div className="flex items-start justify-between gap-2">
@@ -346,6 +483,29 @@ export default function CEOStudioPage() {
     const [coreMessage, setCoreMessage] = useState(MOCK_CORE_MESSAGE);
     const [output, setOutput] = useState(MOCK_OUTPUT);
 
+    // AI Generation State
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [generationError, setGenerationError] = useState<string | null>(null);
+
+    // Voice Recognition
+    const {
+        isListening,
+        transcript,
+        interimTranscript,
+        error: voiceError,
+        isSupported: voiceSupported,
+        startListening,
+        stopListening,
+        resetTranscript
+    } = useVoiceRecognition('th-TH');
+
+    const { audioLevel, isActive: audioActive, start: startAudio, stop: stopAudio } = useAudioVisualizer();
+
+    // Schedule State
+    const [showScheduleModal, setShowScheduleModal] = useState(false);
+    const [scheduledDate, setScheduledDate] = useState('');
+    const [scheduledTime, setScheduledTime] = useState('');
+
     // Data State
     const [currentContentId, setCurrentContentId] = useState<string | undefined>();
     const [contents, setContents] = useState<CEOContent[]>([]);
@@ -381,6 +541,85 @@ export default function CEOStudioPage() {
             return next;
         });
     }, []);
+
+    // AI Generation Handler
+    const handleGenerateContent = useCallback(async () => {
+        if (!inputText.trim()) {
+            setGenerationError('กรุณาใส่ข้อความก่อน');
+            return;
+        }
+
+        setIsGenerating(true);
+        setGenerationError(null);
+
+        try {
+            const result = await generateContent({
+                input_text: inputText,
+                persona,
+                objective,
+                platforms: platformsToString(platforms),
+                tone_calm: toneCalm,
+                tone_safe: toneSafe,
+            });
+
+            if (result.success && result.data) {
+                setHooks(result.data.hooks);
+                setCoreMessage(result.data.coreMessage);
+                setOutput(result.data.output);
+                setAiConfidence(result.data.confidence || 85);
+                setApprovalStatus('refined');
+            } else {
+                // Fallback to mock generation
+                console.warn('AI generation failed, using mock:', result.error);
+                const mockContent = generateContentMock({
+                    input_text: inputText,
+                    persona,
+                    objective,
+                    platforms: platformsToString(platforms),
+                    tone_calm: toneCalm,
+                    tone_safe: toneSafe,
+                });
+                setHooks(mockContent.hooks);
+                setCoreMessage(mockContent.coreMessage);
+                setOutput(mockContent.output);
+                setAiConfidence(mockContent.confidence);
+                setGenerationError('ใช้ Mock AI (n8n workflow ยังไม่พร้อม)');
+            }
+        } catch (error) {
+            console.error('Generation error:', error);
+            setGenerationError('เกิดข้อผิดพลาดในการสร้าง Content');
+        }
+
+        setIsGenerating(false);
+    }, [inputText, persona, objective, platforms, toneCalm, toneSafe]);
+
+    // Voice Recording Handlers
+    const handleVoiceToggle = useCallback(() => {
+        if (isListening) {
+            stopListening();
+            stopAudio();
+            // Copy transcript to input
+            if (transcript) {
+                setInputText(prev => prev ? `${prev} ${transcript}` : transcript);
+                resetTranscript();
+            }
+        } else {
+            startListening();
+            startAudio();
+        }
+    }, [isListening, transcript, startListening, stopListening, startAudio, stopAudio, resetTranscript]);
+
+    // Schedule Handlers
+    const handleSchedule = useCallback(() => {
+        if (scheduledDate && scheduledTime) {
+            const scheduledDateTime = new Date(`${scheduledDate}T${scheduledTime}`);
+            console.log('Scheduled for:', scheduledDateTime.toISOString());
+            setApprovalStatus('scheduled');
+            setShowScheduleModal(false);
+            setSaveMessage({ type: 'success', text: `กำหนดโพสต์: ${scheduledDateTime.toLocaleString('th-TH')}` });
+            setTimeout(() => setSaveMessage(null), 3000);
+        }
+    }, [scheduledDate, scheduledTime]);
 
     const handleApprove = useCallback(() => {
         const flow: ApprovalStatus[] = ['draft', 'refined', 'approved', 'scheduled'];
@@ -434,7 +673,7 @@ export default function CEOStudioPage() {
         setCurrentContentId(content.id);
         setPersona(content.persona as Persona);
         setObjective(content.objective as ContentObjective);
-        setPlatforms(stringToPlatforms(content.platforms));
+        setPlatforms(stringToPlatforms<Platform>(content.platforms));
         setToneCalm(content.tone_calm);
         setToneSafe(content.tone_safe);
         setInputText(content.input_text);
@@ -525,8 +764,8 @@ export default function CEOStudioPage() {
                             onClick={handleSave}
                             disabled={saving}
                             className={`flex items-center gap-2 px-4 py-2 rounded-xl font-medium transition-all ${saving
-                                    ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
-                                    : 'bg-pink-500 hover:bg-pink-600 text-white shadow-lg shadow-pink-500/25'
+                                ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                                : 'bg-pink-500 hover:bg-pink-600 text-white shadow-lg shadow-pink-500/25'
                                 }`}
                         >
                             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -536,8 +775,8 @@ export default function CEOStudioPage() {
                         {/* Save Message */}
                         {saveMessage && (
                             <div className={`px-3 py-1.5 rounded-lg text-sm ${saveMessage.type === 'success'
-                                    ? 'bg-emerald-500/20 text-emerald-300'
-                                    : 'bg-red-500/20 text-red-300'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-red-500/20 text-red-300'
                                 }`}>
                                 {saveMessage.text}
                             </div>
@@ -708,33 +947,116 @@ export default function CEOStudioPage() {
                                     placeholder="พิมพ์ความคิดหรือ insight ที่ต้องการแชร์..."
                                     className="w-full h-32 bg-white/5 border border-white/10 rounded-xl p-4 text-lg text-white placeholder-slate-500 resize-none focus:outline-none focus:border-pink-500/50 focus:ring-1 focus:ring-pink-500/20 transition-all"
                                 />
+                                {generationError && (
+                                    <div className="flex items-center gap-2 px-3 py-2 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                                        <AlertTriangle className="w-4 h-4 text-amber-400" />
+                                        <span className="text-sm text-amber-300">{generationError}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-end">
-                                    <button className="flex items-center gap-2 px-4 py-2 bg-pink-500 hover:bg-pink-600 rounded-xl text-white font-medium shadow-lg shadow-pink-500/25 transition-all">
-                                        <Sparkles className="w-4 h-4" />
-                                        Generate Content
+                                    <button
+                                        onClick={handleGenerateContent}
+                                        disabled={isGenerating || !inputText.trim()}
+                                        className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium shadow-lg transition-all ${isGenerating || !inputText.trim()
+                                            ? 'bg-slate-600 cursor-not-allowed opacity-50'
+                                            : 'bg-pink-500 hover:bg-pink-600 shadow-pink-500/25'
+                                            }`}
+                                    >
+                                        {isGenerating ? (
+                                            <>
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                                กำลังสร้าง...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Sparkles className="w-4 h-4" />
+                                                Generate Content
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             </div>
                         )}
 
                         {inputTab === 'voice' && (
-                            <div className="flex flex-col items-center justify-center py-12 space-y-4">
-                                <button
-                                    onClick={() => setIsRecording(!isRecording)}
-                                    className={`w-24 h-24 rounded-full flex items-center justify-center transition-all
-                    ${isRecording
-                                            ? 'bg-red-500 animate-pulse shadow-lg shadow-red-500/50'
-                                            : 'bg-white/10 hover:bg-white/20 border border-white/20'}`}
-                                >
-                                    {isRecording ? (
-                                        <MicOff className="w-10 h-10 text-white" />
-                                    ) : (
-                                        <Mic className="w-10 h-10 text-slate-300" />
-                                    )}
-                                </button>
-                                <p className="text-sm text-slate-400">
-                                    {isRecording ? 'กำลังบันทึกเสียง... กดเพื่อหยุด' : 'กดเพื่อเริ่มบันทึกเสียง'}
-                                </p>
+                            <div className="flex flex-col items-center justify-center py-8 space-y-6">
+                                {!voiceSupported ? (
+                                    <div className="text-center text-slate-400">
+                                        <MicOff className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                                        <p>Browser ไม่รองรับ Speech Recognition</p>
+                                        <p className="text-xs mt-1">กรุณาใช้ Chrome หรือ Edge</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        {/* Mic Button with Audio Visualization */}
+                                        <div className="relative">
+                                            <button
+                                                onClick={handleVoiceToggle}
+                                                className={`w-24 h-24 rounded-full flex items-center justify-center transition-all relative z-10
+                                                    ${isListening
+                                                        ? 'bg-red-500 shadow-lg shadow-red-500/50'
+                                                        : 'bg-white/10 hover:bg-white/20 border border-white/20'}`}
+                                            >
+                                                {isListening ? (
+                                                    <MicOff className="w-10 h-10 text-white" />
+                                                ) : (
+                                                    <Mic className="w-10 h-10 text-slate-300" />
+                                                )}
+                                            </button>
+                                            {/* Audio Level Ring */}
+                                            {isListening && (
+                                                <div
+                                                    className="absolute inset-0 rounded-full border-4 border-red-400 animate-ping opacity-30"
+                                                    style={{ transform: `scale(${1 + audioLevel * 0.5})` }}
+                                                />
+                                            )}
+                                        </div>
+
+                                        {/* Status Text */}
+                                        <p className="text-sm text-slate-400">
+                                            {isListening ? '🎤 กำลังฟัง... กดเพื่อหยุด' : 'กดเพื่อเริ่มบันทึกเสียง (ภาษาไทย)'}
+                                        </p>
+
+                                        {/* Voice Error */}
+                                        {voiceError && (
+                                            <div className="flex items-center gap-2 px-3 py-2 bg-red-500/10 border border-red-500/20 rounded-lg">
+                                                <AlertTriangle className="w-4 h-4 text-red-400" />
+                                                <span className="text-sm text-red-300">{voiceError}</span>
+                                            </div>
+                                        )}
+
+                                        {/* Transcript Display */}
+                                        {(transcript || interimTranscript) && (
+                                            <div className="w-full max-w-xl space-y-2">
+                                                <div className="text-xs text-slate-500 uppercase tracking-wider">Transcript:</div>
+                                                <div className="p-4 bg-white/5 border border-white/10 rounded-xl text-white">
+                                                    {transcript}
+                                                    <span className="text-slate-400 italic">{interimTranscript}</span>
+                                                </div>
+                                                <div className="flex gap-2 justify-end">
+                                                    <button
+                                                        onClick={() => {
+                                                            setInputText(prev => prev ? `${prev} ${transcript}` : transcript);
+                                                            resetTranscript();
+                                                            setInputTab('text');
+                                                        }}
+                                                        className="flex items-center gap-2 px-3 py-1.5 bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 rounded-lg text-sm transition-colors"
+                                                    >
+                                                        <Copy className="w-3 h-3" />
+                                                        ใช้ข้อความนี้
+                                                    </button>
+                                                    <button
+                                                        onClick={resetTranscript}
+                                                        className="flex items-center gap-2 px-3 py-1.5 bg-white/5 hover:bg-white/10 text-slate-400 rounded-lg text-sm transition-colors"
+                                                    >
+                                                        <RotateCcw className="w-3 h-3" />
+                                                        ล้าง
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
                             </div>
                         )}
 
@@ -812,14 +1134,25 @@ export default function CEOStudioPage() {
                             </div>
 
                             <div className="flex items-center gap-3">
-                                <ApprovalButton icon={Edit3} label="Edit Thought" />
-                                <ApprovalButton icon={Zap} label="Improve Clarity" variant="primary" />
-                                <ApprovalButton icon={RotateCcw} label="Regenerate" />
+                                <ApprovalButton
+                                    icon={RotateCcw}
+                                    label="Regenerate"
+                                    onClick={handleGenerateContent}
+                                    loading={isGenerating}
+                                />
+                                <ApprovalButton
+                                    icon={Calendar}
+                                    label="Schedule"
+                                    variant="primary"
+                                    onClick={() => setShowScheduleModal(true)}
+                                    disabled={approvalStatus === 'draft'}
+                                />
                                 <ApprovalButton
                                     icon={Check}
                                     label={approvalStatus === 'scheduled' ? 'Published' : 'Approve'}
                                     variant="success"
                                     onClick={handleApprove}
+                                    disabled={approvalStatus === 'scheduled'}
                                 />
                             </div>
                         </div>
@@ -884,6 +1217,18 @@ export default function CEOStudioPage() {
                     </button>
                 </div>
             </footer>
+
+            {/* Schedule Modal */}
+            <ScheduleModal
+                isOpen={showScheduleModal}
+                onClose={() => setShowScheduleModal(false)}
+                scheduledDate={scheduledDate}
+                scheduledTime={scheduledTime}
+                onDateChange={setScheduledDate}
+                onTimeChange={setScheduledTime}
+                onSchedule={handleSchedule}
+                platforms={platforms}
+            />
         </div>
     );
 }

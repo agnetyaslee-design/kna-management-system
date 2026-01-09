@@ -155,13 +155,13 @@ export default function ReportsPage() {
 
   const exportToCSV = (data: any[], filename: string) => {
     if (!data.length) return;
-    
+
     const headers = Object.keys(data[0]);
     const csvContent = [
       headers.join(","),
       ...data.map(row => headers.map(h => JSON.stringify(row[h] ?? "")).join(","))
     ].join("\n");
-    
+
     const blob = new Blob(["\ufeff" + csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -290,9 +290,8 @@ export default function ReportsPage() {
               <div className="space-y-3">
                 {salesByRep.map((rep, idx) => (
                   <div key={rep.id} className="flex items-center gap-3">
-                    <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white ${
-                      idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
-                    }`}>
+                    <div className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white ${idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
+                      }`}>
                       {idx + 1}
                     </div>
                     <div className="flex-1">
@@ -378,9 +377,8 @@ export default function ReportsPage() {
                   {productsSold.map((p, idx) => (
                     <tr key={p.id} className="border-b">
                       <td className="py-3">
-                        <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white ${
-                          idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
-                        }`}>
+                        <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white ${idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
+                          }`}>
                           {idx + 1}
                         </span>
                       </td>
@@ -450,9 +448,8 @@ export default function ReportsPage() {
               <div className="space-y-2">
                 {topClinics.map((c, idx) => (
                   <div key={c.id} className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50">
-                    <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white ${
-                      idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
-                    }`}>
+                    <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white ${idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
+                      }`}>
                       {idx + 1}
                     </span>
                     <div className="flex-1 min-w-0">
@@ -475,7 +472,7 @@ export default function ReportsPage() {
             <button
               onClick={() => exportToCSV(
                 teamMembers.map(m => ({
-                  name: m.name || m.displayName,
+                  name: m.name,
                   email: m.email,
                   team: m.team,
                   role: m.role,
@@ -502,12 +499,11 @@ export default function ReportsPage() {
                       </div>
                       <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            t.team === "sales" ? "bg-blue-500" :
-                            t.team === "marketing" ? "bg-purple-500" :
-                            t.team === "management" ? "bg-amber-500" :
-                            "bg-green-500"
-                          }`}
+                          className={`h-full rounded-full ${t.team === "sales" ? "bg-blue-500" :
+                              t.team === "marketing" ? "bg-purple-500" :
+                                t.team === "management" ? "bg-amber-500" :
+                                  "bg-green-500"
+                            }`}
                           style={{ width: `${(t.count / teamMembers.length) * 100}%` }}
                         />
                       </div>
@@ -522,9 +518,8 @@ export default function ReportsPage() {
               <div className="space-y-3">
                 {salesByRep.slice(0, 5).map((rep, idx) => (
                   <div key={rep.id} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white ${
-                      idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
-                    }`}>
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold text-white ${idx === 0 ? "bg-yellow-500" : idx === 1 ? "bg-slate-400" : idx === 2 ? "bg-amber-600" : "bg-slate-300"
+                      }`}>
                       {idx + 1}
                     </div>
                     <div className="flex-1">

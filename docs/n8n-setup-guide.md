@@ -7,7 +7,7 @@
 ## 📝 Step 1: สร้าง Google Sheets
 
 1. ไปที่ [Google Sheets](https://sheets.google.com)
-2. สร้าง Spreadsheet ใหม่ชื่อ **`CEO_Content_Studio`**
+2. สร้าง Spreadsheet ใหม่ชื่อ **`แ`**
 3. **Sheet แรก** ตั้งชื่อ `contents`
 4. ใส่ **Header Row (Row 1)** ดังนี้:
 

@@ -8,10 +8,10 @@
 // =====================================
 const N8N_ENDPOINTS = {
     save: process.env.NEXT_PUBLIC_N8N_CEO_SAVE || 'http://localhost:5678/webhook/ceo-content-save',
-    list: process.env.NEXT_PUBLIC_N8N_CEO_LIST || 'http://localhost:5678/webhook-test/ceo-content-list',
-    load: process.env.NEXT_PUBLIC_N8N_CEO_LOAD || 'http://localhost:5678/webhook-test/ceo-content-load',
-    update: process.env.NEXT_PUBLIC_N8N_CEO_UPDATE || 'http://localhost:5678/webhook-test/ceo-content-update',
-};
+    list: process.env.NEXT_PUBLIC_N8N_CEO_LIST || 'http://localhost:5678/webhook/ceo-content-list',
+    load: process.env.NEXT_PUBLIC_N8N_CEO_LOAD || 'http://localhost:5678/webhook/ceo-content-load',
+    update: process.env.NEXT_PUBLIC_N8N_CEO_UPDATE || 'http://localhost:5678/webhook/ceo-content-update',
+}
 
 // =====================================
 // Types
@@ -164,7 +164,7 @@ export async function deleteContent(id: string): Promise<APIResponse> {
 /**
  * แปลง platforms array เป็น comma-separated string
  */
-export function platformsToString(platforms: Set<string> | string[]): string {
+export function platformsToString<T extends string>(platforms: Set<T> | T[]): string {
     const arr = platforms instanceof Set ? Array.from(platforms) : platforms;
     return arr.join(',');
 }
@@ -172,9 +172,10 @@ export function platformsToString(platforms: Set<string> | string[]): string {
 /**
  * แปลง comma-separated string เป็น Set
  */
-export function stringToPlatforms(str: string): Set<string> {
-    if (!str) return new Set();
-    return new Set(str.split(',').map(s => s.trim()).filter(Boolean));
+export function stringToPlatforms<T extends string>(str: string): Set<T> {
+    if (!str) return new Set<T>();
+    const items = str.split(',').map(s => s.trim()).filter(Boolean) as T[];
+    return new Set<T>(items);
 }
 
 /**
