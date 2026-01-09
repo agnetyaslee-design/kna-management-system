@@ -23,14 +23,24 @@ const thb = (n: number) => new Intl.NumberFormat("th-TH", { style: "currency", c
 const thbPlain = (n: number) => new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 }).format(n || 0);
 const num = (n: number) => new Intl.NumberFormat("th-TH").format(n || 0);
 
-function fmtDate(ts: any) {
-    if (!ts) return "-";
-    try {
-        const d: Date = typeof ts?.toDate === "function" ? ts.toDate() : new Date(ts);
-        return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" });
-    } catch {
-        return "-";
+const resolveDate = (value: unknown): Date | null => {
+    if (!value) return null;
+    if (value instanceof Date) return value;
+    if (typeof value === "string" || typeof value === "number") {
+        const d = new Date(value);
+        return Number.isNaN(d.getTime()) ? null : d;
     }
+    if (typeof value === "object" && "toDate" in value) {
+        const toDate = (value as { toDate?: () => Date }).toDate;
+        if (typeof toDate === "function") return toDate();
+    }
+    return null;
+};
+
+function fmtDate(ts: unknown) {
+    const d = resolveDate(ts);
+    if (!d) return "-";
+    return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" });
 }
 
 export default function SalesReportsPage() {
@@ -54,8 +64,8 @@ export default function SalesReportsPage() {
 
     const filteredOrders = useMemo(() => {
         return orders.filter(o => {
-            if (!o.createdAt) return true;
-            const d = typeof o.createdAt.toDate === "function" ? o.createdAt.toDate() : new Date(o.createdAt);
+            const d = resolveDate(o.createdAt);
+            if (!d) return true;
             if (dateFrom && d < new Date(dateFrom)) return false;
             if (dateTo && d > new Date(dateTo + "T23:59:59")) return false;
             return true;
