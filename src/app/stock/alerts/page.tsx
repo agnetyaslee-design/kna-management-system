@@ -19,6 +19,8 @@ import {
     ShoppingCart,
 } from "lucide-react";
 
+type Severity = "critical" | "warning" | "low";
+
 function num(n: number) {
     return new Intl.NumberFormat("th-TH").format(n || 0);
 }
@@ -66,11 +68,11 @@ export default function AlertsPage() {
             })
             .map((p) => {
                 const qty = stockByProduct[p.id] ?? stockByProduct[p.code] ?? 0;
-                const severity = qty === 0 ? "critical" : qty < p.minStock! / 2 ? "warning" : "low";
+                const severity: Severity = qty === 0 ? "critical" : qty < p.minStock! / 2 ? "warning" : "low";
                 return { ...p, currentStock: qty, severity };
             })
             .sort((a, b) => {
-                const order = { critical: 0, warning: 1, low: 2 };
+                const order: Record<Severity, number> = { critical: 0, warning: 1, low: 2 };
                 return order[a.severity] - order[b.severity];
             });
     }, [products, stockByProduct]);
@@ -155,19 +157,19 @@ export default function AlertsPage() {
                             <div
                                 key={product.id}
                                 className={`bg-white rounded-2xl border p-5 shadow-sm ${product.severity === "critical"
-                                        ? "border-rose-300 bg-rose-50/50"
-                                        : product.severity === "warning"
-                                            ? "border-amber-300 bg-amber-50/50"
-                                            : "border-yellow-300 bg-yellow-50/50"
+                                    ? "border-rose-300 bg-rose-50/50"
+                                    : product.severity === "warning"
+                                        ? "border-amber-300 bg-amber-50/50"
+                                        : "border-yellow-300 bg-yellow-50/50"
                                     }`}
                             >
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-4">
                                         <div className={`p-3 rounded-xl ${product.severity === "critical"
-                                                ? "bg-rose-100 text-rose-600"
-                                                : product.severity === "warning"
-                                                    ? "bg-amber-100 text-amber-600"
-                                                    : "bg-yellow-100 text-yellow-600"
+                                            ? "bg-rose-100 text-rose-600"
+                                            : product.severity === "warning"
+                                                ? "bg-amber-100 text-amber-600"
+                                                : "bg-yellow-100 text-yellow-600"
                                             }`}>
                                             {product.severity === "critical" ? (
                                                 <AlertTriangle size={24} />
@@ -186,7 +188,7 @@ export default function AlertsPage() {
                                         <div className="text-center">
                                             <div className="text-xs text-slate-400">คงเหลือ</div>
                                             <div className={`text-xl font-bold ${product.severity === "critical" ? "text-rose-600" :
-                                                    product.severity === "warning" ? "text-amber-600" : "text-yellow-600"
+                                                product.severity === "warning" ? "text-amber-600" : "text-yellow-600"
                                                 }`}>
                                                 {num(product.currentStock)}
                                             </div>
