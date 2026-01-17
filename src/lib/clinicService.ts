@@ -13,6 +13,14 @@ import { COL } from "@/lib/collections";
 export type ClinicType = "beauty" | "medical" | "dental" | "dermatology" | "wellness" | "other";
 export type Region = "north" | "northeast" | "central" | "east" | "west" | "south" | "bangkok";
 
+export type DoctorProfile = {
+  name: string;
+  specialty?: string;
+  phone?: string;
+  lineId?: string;
+  notes?: string;
+};
+
 export type Clinic = {
   id: string;
   name: string;
@@ -31,6 +39,12 @@ export type Clinic = {
   lastOrderAt?: Timestamp;
   isActive: boolean;
   notes?: string;
+  gpsLat?: number | null;
+  gpsLng?: number | null;
+  mapUrl?: string;
+  openHours?: string;
+  doctors?: DoctorProfile[];
+  imageUrls?: string[];
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 };
@@ -48,6 +62,12 @@ export type AddClinicInput = {
   contactPhone?: string;
   salesRepId?: string;
   notes?: string;
+  gpsLat?: number | null;
+  gpsLng?: number | null;
+  mapUrl?: string;
+  openHours?: string;
+  doctors?: DoctorProfile[];
+  imageUrls?: string[];
 };
 
 export async function addClinic(input: AddClinicInput) {

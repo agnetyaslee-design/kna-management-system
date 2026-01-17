@@ -1,22 +1,19 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from 'react';
-import { db } from "@/lib/firebase";
-import { collection, onSnapshot, query, orderBy, where } from 'firebase/firestore';
-import { COL } from "@/lib/collections";
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from "@/lib/useAuth";
 import { usePermissions } from "@/lib/usePermissions";
 import { AccessDenied } from "@/components/AccessDenied";
 import {
-    type StudioAsset, type StudioProject,
-    createAsset
-} from "@/lib/studioService";
+    listAssets, listProjects, uploadAsset, deleteAsset,
+    type Asset, type Project
+} from "@/lib/assetLibraryService";
 import Link from "next/link";
 import {
     ArrowLeft, Upload, Search, Filter, Grid, List,
     Image as ImageIcon, Video, FileText, Music, File,
     Folder, MoreHorizontal, Download, Trash2, Eye,
-    X, ChevronDown, Tag
+    X, ChevronDown, Tag, RefreshCw
 } from 'lucide-react';
 
 const ASSET_TYPE_CONFIG: Record<string, { icon: any; color: string; label: string }> = {
@@ -31,52 +28,45 @@ export default function AssetLibraryPage() {
     const { user, loading: authLoading } = useAuth();
     const { hasPermission, loading: permLoading } = usePermissions();
 
-    const [projects, setProjects] = useState<StudioProject[]>([]);
-    const [assets, setAssets] = useState<StudioAsset[]>([]);
+    const [projects, setProjects] = useState<Project[]>([]);
+    const [assets, setAssets] = useState<Asset[]>([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [selectedProject, setSelectedProject] = useState<string>('all');
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [typeFilter, setTypeFilter] = useState<string>('all');
-    const [selectedAsset, setSelectedAsset] = useState<StudioAsset | null>(null);
+    const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
+    const [uploading, setUploading] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Fetch projects
-    useEffect(() => {
-        if (!user) return;
+    // Fetch data from n8n
+    const fetchData = useCallback(async () => {
+        setRefreshing(true);
+        try {
+            const [projectsRes, assetsRes] = await Promise.all([
+                listProjects(),
+                listAssets(selectedProject !== 'all' ? selectedProject : undefined)
+            ]);
 
-        const q = query(collection(db, COL.studioProjects), orderBy("createdAt", "desc"));
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudioProject));
-            setProjects(data);
-        });
-
-        return () => unsubscribe();
-    }, [user]);
-
-    // Fetch assets
-    useEffect(() => {
-        if (!user) return;
-
-        let q;
-        if (selectedProject !== 'all') {
-            q = query(
-                collection(db, COL.studioAssets),
-                where("projectId", "==", selectedProject),
-                orderBy("createdAt", "desc")
-            );
-        } else {
-            q = query(collection(db, COL.studioAssets), orderBy("createdAt", "desc"));
-        }
-
-        const unsubscribe = onSnapshot(q, (snapshot) => {
-            const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudioAsset));
-            setAssets(data);
+            if (projectsRes.success && projectsRes.data) {
+                setProjects(projectsRes.data);
+            }
+            if (assetsRes.success && assetsRes.data) {
+                setAssets(assetsRes.data);
+            }
+        } catch (error) {
+            console.error("Error fetching data:", error);
+        } finally {
             setLoading(false);
-        });
+            setRefreshing(false);
+        }
+    }, [selectedProject]);
 
-        return () => unsubscribe();
-    }, [user, selectedProject]);
+    // Initial load and refresh when project changes
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     // Filter assets
     const filteredAssets = assets.filter(asset => {
@@ -93,34 +83,46 @@ export default function AssetLibraryPage() {
         return acc;
     }, {} as Record<string, number>);
 
-    // Handle file upload (mock)
+    // Handle file upload via n8n
     const handleUpload = async (files: FileList | null) => {
-        if (!files || !user || selectedProject === 'all') {
-            if (selectedProject === 'all') alert('กรุณาเลือกโปรเจกต์ก่อนอัปโหลด');
+        if (!files || !user) {
             return;
         }
 
+        setUploading(true);
         for (const file of Array.from(files)) {
-            const type = file.type.startsWith('image') ? 'image'
-                : file.type.startsWith('video') ? 'video'
-                    : file.type.startsWith('audio') ? 'audio'
-                        : file.type.includes('pdf') || file.type.includes('document') ? 'document'
-                            : 'other';
-
             try {
-                // In production, upload to Firebase Storage first
-                await createAsset({
-                    projectId: selectedProject,
-                    name: file.name,
-                    type: type as any,
-                    url: URL.createObjectURL(file), // Mock URL
-                    size: file.size,
-                    uploadedBy: user.uid,
-                    uploadedByName: user.displayName || user.email || "Unknown",
+                const result = await uploadAsset(file, {
+                    projectId: selectedProject !== 'all' ? selectedProject : undefined,
+                    uploadedBy: user.displayName || user.email || "Unknown",
                 });
+                if (!result.success) {
+                    console.error("Upload failed:", result.error);
+                    alert(`อัปโหลดล้มเหลว: ${result.error}`);
+                }
             } catch (error) {
                 console.error("Error uploading:", error);
             }
+        }
+        setUploading(false);
+        // Refresh asset list after upload
+        fetchData();
+    };
+
+    // Handle delete asset
+    const handleDelete = async (assetId: string) => {
+        if (!confirm('ต้องการลบไฟล์นี้หรือไม่?')) return;
+
+        try {
+            const result = await deleteAsset(assetId);
+            if (result.success) {
+                setSelectedAsset(null);
+                fetchData();
+            } else {
+                alert(`ลบไม่สำเร็จ: ${result.error}`);
+            }
+        } catch (error) {
+            console.error("Error deleting:", error);
         }
     };
 
@@ -170,11 +172,24 @@ export default function AssetLibraryPage() {
                             onChange={(e) => handleUpload(e.target.files)}
                         />
                         <button
-                            onClick={() => fileInputRef.current?.click()}
-                            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-white text-sm font-medium transition-all"
+                            onClick={() => fetchData()}
+                            disabled={refreshing}
+                            className="p-2 hover:bg-white/10 rounded-lg text-white/70 hover:text-white transition-all disabled:opacity-50"
+                            title="รีเฟรช"
                         >
-                            <Upload size={16} />
-                            <span className="hidden md:inline">Upload</span>
+                            <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
+                        </button>
+                        <button
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={uploading}
+                            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-white text-sm font-medium transition-all disabled:opacity-50"
+                        >
+                            {uploading ? (
+                                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                                <Upload size={16} />
+                            )}
+                            <span className="hidden md:inline">{uploading ? 'Uploading...' : 'Upload'}</span>
                         </button>
                     </div>
                 </div>
@@ -190,7 +205,7 @@ export default function AssetLibraryPage() {
                 >
                     <option value="all">All Projects</option>
                     {projects.map(p => (
-                        <option key={p.id} value={p.id}>{p.title}</option>
+                        <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                 </select>
 
@@ -284,7 +299,7 @@ export default function AssetLibraryPage() {
                                     <div className="p-3">
                                         <div className="text-sm text-white truncate font-medium">{asset.name}</div>
                                         <div className="flex items-center justify-between text-xs text-slate-500 mt-1">
-                                            <span>v{asset.version}</span>
+                                            <span>{asset.type}</span>
                                             <span>{(asset.size / 1024).toFixed(1)} KB</span>
                                         </div>
                                     </div>
@@ -312,7 +327,7 @@ export default function AssetLibraryPage() {
                                     <div className="flex-1 min-w-0">
                                         <div className="text-white font-medium truncate">{asset.name}</div>
                                         <div className="text-xs text-slate-500">
-                                            v{asset.version} • {(asset.size / 1024).toFixed(1)} KB • {asset.uploadedByName}
+                                            {asset.type} • {(asset.size / 1024).toFixed(1)} KB • {asset.uploadedBy || 'Unknown'}
                                         </div>
                                     </div>
                                     {asset.tags.length > 0 && (
@@ -385,15 +400,23 @@ export default function AssetLibraryPage() {
                                     <div className="text-white">{(selectedAsset.size / 1024).toFixed(1)} KB</div>
                                 </div>
                                 <div>
-                                    <div className="text-slate-500 text-xs">Version</div>
-                                    <div className="text-white">v{selectedAsset.version}</div>
+                                    <div className="text-slate-500 text-xs">Uploaded</div>
+                                    <div className="text-white">{selectedAsset.uploadedBy || 'Unknown'}</div>
                                 </div>
                             </div>
                             <div className="flex gap-2">
-                                <button className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-500">
+                                <a
+                                    href={selectedAsset.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-500"
+                                >
                                     <Download size={16} /> Download
-                                </button>
-                                <button className="px-4 py-2 bg-slate-800 text-slate-300 rounded-lg hover:bg-slate-700">
+                                </a>
+                                <button
+                                    onClick={() => handleDelete(selectedAsset.id)}
+                                    className="px-4 py-2 bg-red-600/20 text-red-400 rounded-lg hover:bg-red-600/40 transition-all"
+                                >
                                     <Trash2 size={16} />
                                 </button>
                             </div>

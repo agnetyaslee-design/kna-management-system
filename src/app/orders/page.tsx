@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
+import { usePermissions } from "@/lib/usePermissions";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
 import type { Product, Warehouse, StockCurrent } from "@/lib/stockService";
@@ -43,6 +45,7 @@ function fmtDate(ts: any) {
 
 export default function OrdersPage() {
   const { user, loading } = useAuth();
+  const { team, loading: permissionsLoading } = usePermissions();
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [clinics, setClinics] = useState<Clinic[]>([]);
@@ -248,6 +251,7 @@ export default function OrdersPage() {
   };
 
   const handleStatusChange = async (orderId: string, status: OrderStatus) => {
+    if (!canEditStatus) return;
     try {
       await updateOrderStatus(orderId, status);
     } catch (e: any) {
@@ -256,6 +260,7 @@ export default function OrdersPage() {
   };
 
   const handlePaymentChange = async (orderId: string, status: PaymentStatus) => {
+    if (!canEditPayment) return;
     try {
       await updatePaymentStatus(orderId, status);
     } catch (e: any) {
@@ -263,7 +268,10 @@ export default function OrdersPage() {
     }
   };
 
-  if (loading || !user) {
+  const canEditStatus = team === "operations" || team === "management";
+  const canEditPayment = team === "management";
+
+  if (loading || permissionsLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-sm text-slate-600">กำลังโหลด...</div>
@@ -549,32 +557,46 @@ export default function OrdersPage() {
                   <td className="px-4 py-3 text-slate-500">{fmtDate(order.orderedAt || order.createdAt)}</td>
                   <td className="px-4 py-3 text-right font-semibold text-slate-800">{thb(order.total)}</td>
                   <td className="px-4 py-3">
-                    <select
-                      value={order.status}
-                      onChange={(e) => handleStatusChange(order.id, e.target.value as OrderStatus)}
-                      className={`rounded-full px-2 py-1 text-xs font-medium ${getOrderStatusColor(order.status)}`}
-                    >
-                      <option value="pending">รอยืนยัน</option>
-                      <option value="confirmed">ยืนยันแล้ว</option>
-                      <option value="processing">กำลังจัดเตรียม</option>
-                      <option value="shipped">จัดส่งแล้ว</option>
-                      <option value="delivered">ส่งถึงแล้ว</option>
-                      <option value="cancelled">ยกเลิก</option>
-                    </select>
+                    {canEditStatus ? (
+                      <select
+                        value={order.status}
+                        onChange={(e) => handleStatusChange(order.id, e.target.value as OrderStatus)}
+                        className={`rounded-full px-2 py-1 text-xs font-medium ${getOrderStatusColor(order.status)}`}
+                      >
+                        <option value="pending">รอยืนยัน</option>
+                        <option value="confirmed">ยืนยันแล้ว</option>
+                        <option value="processing">กำลังจัดเตรียม</option>
+                        <option value="shipped">จัดส่งแล้ว</option>
+                        <option value="delivered">ส่งถึงแล้ว</option>
+                        <option value="cancelled">ยกเลิก</option>
+                      </select>
+                    ) : (
+                      <span className={`rounded-full px-2 py-1 text-xs font-medium ${getOrderStatusColor(order.status)}`}>
+                        {getOrderStatusLabel(order.status)}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
-                    <select
-                      value={order.paymentStatus}
-                      onChange={(e) => handlePaymentChange(order.id, e.target.value as PaymentStatus)}
-                      className={`rounded-full px-2 py-1 text-xs font-medium ${getPaymentStatusColor(order.paymentStatus)}`}
-                    >
-                      <option value="unpaid">ยังไม่ชำระ</option>
-                      <option value="partial">ชำระบางส่วน</option>
-                      <option value="paid">ชำระแล้ว</option>
-                    </select>
+                    {canEditPayment ? (
+                      <select
+                        value={order.paymentStatus}
+                        onChange={(e) => handlePaymentChange(order.id, e.target.value as PaymentStatus)}
+                        className={`rounded-full px-2 py-1 text-xs font-medium ${getPaymentStatusColor(order.paymentStatus)}`}
+                      >
+                        <option value="unpaid">ยังไม่ชำระ</option>
+                        <option value="partial">ชำระบางส่วน</option>
+                        <option value="paid">ชำระแล้ว</option>
+                      </select>
+                    ) : (
+                      <span className={`rounded-full px-2 py-1 text-xs font-medium ${getPaymentStatusColor(order.paymentStatus)}`}>
+                        {getPaymentStatusLabel(order.paymentStatus)}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
-                    <button className="text-blue-600 hover:underline text-xs">ดูรายละเอียด</button>
+                    <Link href={`/orders/${order.id}`} className="text-blue-600 hover:underline text-xs">
+                      ดูรายละเอียด
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -592,5 +614,3 @@ export default function OrdersPage() {
     </AppLayout>
   );
 }
-
-

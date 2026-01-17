@@ -6,11 +6,27 @@ import { doc, getDoc, collection, query, where, orderBy, onSnapshot } from 'fire
 import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
-import { ArrowLeft, MapPin, Phone, Mail, User, StickyNote, Box, TrendingUp, Calendar, Clock, CreditCard } from 'lucide-react';
+import {
+  ArrowLeft,
+  MapPin,
+  Phone,
+  Mail,
+  User,
+  StickyNote,
+  Box,
+  Calendar,
+  CreditCard,
+  Image as ImageIcon,
+  Link2,
+  Users,
+  Save,
+  X,
+  Plus,
+} from 'lucide-react';
 import Link from 'next/link';
 
 // Types
-import type { Clinic } from "@/lib/clinicService";
+import { updateClinic, type Clinic, type DoctorProfile } from "@/lib/clinicService";
 import type { Order } from "@/lib/orderService";
 
 // Helper Functions
@@ -29,6 +45,22 @@ function formatDate(timestamp: any) {
   return date.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+type DoctorDraft = {
+  name: string;
+  specialty: string;
+  phone: string;
+  lineId: string;
+  notes: string;
+};
+
+const normalizeDoctor = (doctor?: DoctorProfile): DoctorDraft => ({
+  name: doctor?.name || "",
+  specialty: doctor?.specialty || "",
+  phone: doctor?.phone || "",
+  lineId: doctor?.lineId || "",
+  notes: doctor?.notes || "",
+});
+
 export default function ClinicDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -37,6 +69,16 @@ export default function ClinicDetailPage() {
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editingExtra, setEditingExtra] = useState(false);
+  const [savingExtra, setSavingExtra] = useState(false);
+  const [extraDraft, setExtraDraft] = useState({
+    gpsLat: "",
+    gpsLng: "",
+    mapUrl: "",
+    openHours: "",
+    doctors: [] as DoctorDraft[],
+    imageUrls: [] as string[],
+  });
 
   useEffect(() => {
     if (!id) return;
@@ -73,6 +115,18 @@ export default function ClinicDetailPage() {
     };
   }, [id]);
 
+  useEffect(() => {
+    if (!clinic) return;
+    setExtraDraft({
+      gpsLat: clinic.gpsLat !== undefined && clinic.gpsLat !== null ? String(clinic.gpsLat) : "",
+      gpsLng: clinic.gpsLng !== undefined && clinic.gpsLng !== null ? String(clinic.gpsLng) : "",
+      mapUrl: clinic.mapUrl || "",
+      openHours: clinic.openHours || "",
+      doctors: (clinic.doctors || []).map(normalizeDoctor),
+      imageUrls: clinic.imageUrls || [],
+    });
+  }, [clinic]);
+
   if (loading) {
     return (
       <AppLayout>
@@ -101,6 +155,101 @@ export default function ClinicDetailPage() {
   const totalOrders = clinic.totalOrders || 0;
   // Calculate completed orders from actual orders list or fallback
   const completedOrders = orders.filter(o => o.status === 'delivered' || o.status === 'shipped').length;
+  const hasGps =
+    clinic.gpsLat !== undefined &&
+    clinic.gpsLat !== null &&
+    clinic.gpsLng !== undefined &&
+    clinic.gpsLng !== null;
+  const mapLink = clinic.mapUrl || (hasGps ? `https://www.google.com/maps?q=${clinic.gpsLat},${clinic.gpsLng}` : "");
+
+  const updateDoctorField = (index: number, key: keyof DoctorDraft, value: string) => {
+    setExtraDraft((prev) => {
+      const next = [...prev.doctors];
+      next[index] = { ...next[index], [key]: value };
+      return { ...prev, doctors: next };
+    });
+  };
+
+  const addDoctor = () => {
+    setExtraDraft((prev) => ({
+      ...prev,
+      doctors: [...prev.doctors, { name: "", specialty: "", phone: "", lineId: "", notes: "" }],
+    }));
+  };
+
+  const removeDoctor = (index: number) => {
+    setExtraDraft((prev) => ({
+      ...prev,
+      doctors: prev.doctors.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateImage = (index: number, value: string) => {
+    setExtraDraft((prev) => {
+      const next = [...prev.imageUrls];
+      next[index] = value;
+      return { ...prev, imageUrls: next };
+    });
+  };
+
+  const addImage = () => {
+    setExtraDraft((prev) => ({ ...prev, imageUrls: [...prev.imageUrls, ""] }));
+  };
+
+  const removeImage = (index: number) => {
+    setExtraDraft((prev) => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((_, i) => i !== index),
+    }));
+  };
+
+  const resetExtraDraft = () => {
+    setExtraDraft({
+      gpsLat: clinic.gpsLat !== undefined && clinic.gpsLat !== null ? String(clinic.gpsLat) : "",
+      gpsLng: clinic.gpsLng !== undefined && clinic.gpsLng !== null ? String(clinic.gpsLng) : "",
+      mapUrl: clinic.mapUrl || "",
+      openHours: clinic.openHours || "",
+      doctors: (clinic.doctors || []).map(normalizeDoctor),
+      imageUrls: clinic.imageUrls || [],
+    });
+  };
+
+  const saveExtra = async () => {
+    setSavingExtra(true);
+    try {
+      const latRaw = extraDraft.gpsLat.trim();
+      const lngRaw = extraDraft.gpsLng.trim();
+      const lat = latRaw ? Number(latRaw) : null;
+      const lng = lngRaw ? Number(lngRaw) : null;
+      const gpsLat = Number.isFinite(lat) ? lat : null;
+      const gpsLng = Number.isFinite(lng) ? lng : null;
+      const doctors = extraDraft.doctors
+        .map((doc) => ({
+          name: doc.name.trim(),
+          specialty: doc.specialty.trim(),
+          phone: doc.phone.trim(),
+          lineId: doc.lineId.trim(),
+          notes: doc.notes.trim(),
+        }))
+        .filter((doc) => Object.values(doc).some((val) => val));
+      const imageUrls = extraDraft.imageUrls.map((url) => url.trim()).filter(Boolean);
+
+      await updateClinic(clinic.id, {
+        gpsLat,
+        gpsLng,
+        mapUrl: extraDraft.mapUrl.trim(),
+        openHours: extraDraft.openHours.trim(),
+        doctors,
+        imageUrls,
+      });
+      setEditingExtra(false);
+    } catch (error) {
+      console.error("Update clinic extra error:", error);
+      alert("บันทึกข้อมูลเพิ่มเติมไม่สำเร็จ");
+    } finally {
+      setSavingExtra(false);
+    }
+  };
 
   return (
     <AppLayout>
@@ -132,12 +281,42 @@ export default function ClinicDetailPage() {
               </div>
             </div>
 
-            <div className="flex gap-3">
-              <Link href={`/sales/orders/new?clinicId=${clinic.id}`} target='_blank'>
-                <button className="px-4 py-2 bg-blue-600 text-white rounded-xl font-medium shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center gap-2">
-                  <Box size={18} /> + เปิดออเดอร์
-                </button>
-              </Link>
+            <div className="flex flex-wrap gap-3">
+              {editingExtra ? (
+                <>
+                  <button
+                    onClick={saveExtra}
+                    disabled={savingExtra}
+                    className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-medium shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-all flex items-center gap-2 disabled:opacity-60"
+                  >
+                    <Save size={18} />
+                    {savingExtra ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      resetExtraDraft();
+                      setEditingExtra(false);
+                    }}
+                    className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all flex items-center gap-2"
+                  >
+                    <X size={18} /> ยกเลิก
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setEditingExtra(true)}
+                    className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-medium shadow-sm hover:bg-slate-50 transition-all flex items-center gap-2"
+                  >
+                    <Plus size={18} /> เพิ่มข้อมูลคลินิก
+                  </button>
+                  <Link href={`/sales/orders/new?clinicId=${clinic.id}`} target="_blank">
+                    <button className="px-4 py-2 bg-blue-600 text-white rounded-xl font-medium shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center gap-2">
+                      <Box size={18} /> + เปิดออเดอร์
+                    </button>
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -205,8 +384,97 @@ export default function ClinicDetailPage() {
                 <MapPin size={18} /> ที่อยู่
               </div>
               <div className="p-4">
-                <p className="text-slate-600 leading-relaxed">{clinic.address}</p>
+                <p className="text-slate-600 leading-relaxed">{clinic.address || "-"}</p>
                 <p className="text-slate-500 text-sm mt-2">{clinic.province} • {clinic.region}</p>
+              </div>
+            </div>
+
+            {/* GPS & Hours */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 bg-slate-50/50 font-bold text-slate-700 flex items-center gap-2">
+                <MapPin size={18} /> ตำแหน่ง & เวลาทำการ
+              </div>
+              <div className="p-4 space-y-4">
+                {editingExtra ? (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="text-xs font-medium text-slate-500">Latitude</span>
+                        <input
+                          type="number"
+                          step="0.000001"
+                          value={extraDraft.gpsLat}
+                          onChange={(e) => setExtraDraft((prev) => ({ ...prev, gpsLat: e.target.value }))}
+                          className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="เช่น 13.7563"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-xs font-medium text-slate-500">Longitude</span>
+                        <input
+                          type="number"
+                          step="0.000001"
+                          value={extraDraft.gpsLng}
+                          onChange={(e) => setExtraDraft((prev) => ({ ...prev, gpsLng: e.target.value }))}
+                          className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="เช่น 100.5018"
+                        />
+                      </label>
+                    </div>
+                    <label className="block">
+                      <span className="text-xs font-medium text-slate-500">Google Maps URL</span>
+                      <div className="mt-1 flex items-center gap-2">
+                        <Link2 size={14} className="text-slate-400" />
+                        <input
+                          value={extraDraft.mapUrl}
+                          onChange={(e) => setExtraDraft((prev) => ({ ...prev, mapUrl: e.target.value }))}
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="https://maps.google.com/..."
+                        />
+                      </div>
+                    </label>
+                    <label className="block">
+                      <span className="text-xs font-medium text-slate-500">เวลาทำการ</span>
+                      <input
+                        value={extraDraft.openHours}
+                        onChange={(e) => setExtraDraft((prev) => ({ ...prev, openHours: e.target.value }))}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                        placeholder="จ.-ศ. 09:00-18:00"
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <p className="text-xs text-slate-400 mb-1">Latitude</p>
+                        <p className="font-medium text-slate-700">
+                          {clinic.gpsLat !== undefined && clinic.gpsLat !== null ? clinic.gpsLat : "-"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-slate-400 mb-1">Longitude</p>
+                        <p className="font-medium text-slate-700">
+                          {clinic.gpsLng !== undefined && clinic.gpsLng !== null ? clinic.gpsLng : "-"}
+                        </p>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-400 mb-1">เวลาทำการ</p>
+                      <p className="font-medium text-slate-700">{clinic.openHours || "-"}</p>
+                    </div>
+                    {mapLink && (
+                      <a
+                        href={mapLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
+                      >
+                        <Link2 size={14} /> เปิดใน Google Maps
+                      </a>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
@@ -221,8 +489,170 @@ export default function ClinicDetailPage() {
             </div>
           </div>
 
-          {/* Right Column: Orders */}
-          <div className="lg:col-span-2">
+          {/* Right Column: Doctors / Gallery / Orders */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Doctors */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                <div className="font-bold text-slate-700 flex items-center gap-2">
+                  <Users size={18} /> ทีมแพทย์และผู้เชี่ยวชาญ
+                </div>
+                {editingExtra && (
+                  <button
+                    onClick={addDoctor}
+                    className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1"
+                  >
+                    <Plus size={14} /> เพิ่มแพทย์
+                  </button>
+                )}
+              </div>
+              <div className="p-4">
+                {editingExtra ? (
+                  <div className="space-y-3">
+                    {extraDraft.doctors.length === 0 && (
+                      <div className="text-sm text-slate-400">ยังไม่มีข้อมูลแพทย์ เพิ่มข้อมูลได้เลย</div>
+                    )}
+                    {extraDraft.doctors.map((doc, idx) => (
+                      <div key={idx} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-500">แพทย์ #{idx + 1}</span>
+                          <button
+                            onClick={() => removeDoctor(idx)}
+                            className="text-xs text-rose-600 hover:text-rose-700"
+                          >
+                            ลบ
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            value={doc.name}
+                            onChange={(e) => updateDoctorField(idx, "name", e.target.value)}
+                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            placeholder="ชื่อแพทย์"
+                          />
+                          <input
+                            value={doc.specialty}
+                            onChange={(e) => updateDoctorField(idx, "specialty", e.target.value)}
+                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            placeholder="สาขา/ความเชี่ยวชาญ"
+                          />
+                          <input
+                            value={doc.phone}
+                            onChange={(e) => updateDoctorField(idx, "phone", e.target.value)}
+                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            placeholder="เบอร์ติดต่อ"
+                          />
+                          <input
+                            value={doc.lineId}
+                            onChange={(e) => updateDoctorField(idx, "lineId", e.target.value)}
+                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            placeholder="Line ID"
+                          />
+                        </div>
+                        <textarea
+                          value={doc.notes}
+                          onChange={(e) => updateDoctorField(idx, "notes", e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="หมายเหตุเพิ่มเติม"
+                          rows={2}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : clinic.doctors && clinic.doctors.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {clinic.doctors.map((doc, idx) => (
+                      <div key={`${doc.name}-${idx}`} className="rounded-xl border border-slate-200/70 p-4">
+                        <div className="font-semibold text-slate-800">{doc.name}</div>
+                        <div className="text-sm text-slate-500">{doc.specialty || "ไม่ระบุสาขา"}</div>
+                        <div className="mt-3 space-y-1 text-sm text-slate-600">
+                          <div className="flex items-center gap-2">
+                            <Phone size={14} className="text-slate-400" />
+                            {doc.phone || "-"}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="bg-green-100 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded">LINE</span>
+                            {doc.lineId || "-"}
+                          </div>
+                          {doc.notes && (
+                            <div className="text-xs text-slate-400 mt-2">{doc.notes}</div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-slate-400">ยังไม่มีข้อมูลทีมแพทย์</div>
+                )}
+              </div>
+            </div>
+
+            {/* Gallery */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
+                <div className="font-bold text-slate-700 flex items-center gap-2">
+                  <ImageIcon size={18} /> แกลเลอรีคลินิก
+                </div>
+                {editingExtra && (
+                  <button
+                    onClick={addImage}
+                    className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1"
+                  >
+                    <Plus size={14} /> เพิ่มรูป
+                  </button>
+                )}
+              </div>
+              <div className="p-4">
+                {editingExtra ? (
+                  <div className="space-y-3">
+                    {extraDraft.imageUrls.length === 0 && (
+                      <div className="text-sm text-slate-400">ยังไม่มีรูปภาพ เพิ่มลิงก์รูปภาพได้เลย</div>
+                    )}
+                    {extraDraft.imageUrls.map((url, idx) => (
+                      <div key={idx} className="flex flex-col md:flex-row gap-3 items-start">
+                        <input
+                          value={url}
+                          onChange={(e) => updateImage(idx, e.target.value)}
+                          className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                          placeholder="วางลิงก์รูปภาพ (https://...)"
+                        />
+                        <div className="flex items-center gap-2">
+                          {url ? (
+                            <img
+                              src={url}
+                              alt=""
+                              className="h-16 w-24 rounded-lg object-cover border border-slate-200"
+                            />
+                          ) : (
+                            <div className="h-16 w-24 rounded-lg border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+                              Preview
+                            </div>
+                          )}
+                          <button
+                            onClick={() => removeImage(idx)}
+                            className="text-xs text-rose-600 hover:text-rose-700"
+                          >
+                            ลบ
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : clinic.imageUrls && clinic.imageUrls.length > 0 ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {clinic.imageUrls.map((url, idx) => (
+                      <div key={`${url}-${idx}`} className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                        <img src={url} alt="" className="h-full w-full object-cover" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-slate-400">ยังไม่มีรูปภาพของคลินิก</div>
+                )}
+              </div>
+            </div>
+
+            {/* Orders */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[500px]">
               <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
                 <div className="font-bold text-slate-700 flex items-center gap-2">

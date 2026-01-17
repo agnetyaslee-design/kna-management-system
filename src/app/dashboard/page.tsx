@@ -206,11 +206,14 @@ export default function DashboardPage() {
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="w-full max-w-md rounded-2xl border bg-white p-8 shadow-xl">
           <div className="text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-2xl font-bold text-white shadow-lg">
-              K
+            <div className="mx-auto flex h-16 w-32 sm:w-36 items-center justify-center rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-lg shadow-slate-200/60">
+              <img
+                src="/logo/logo-kna.png"
+                alt="K.N.A. Inter Pharma"
+                className="h-full w-full object-contain"
+              />
             </div>
-            <h1 className="mt-4 text-xl font-bold text-slate-800">K.N.A. Inter Pharma</h1>
-            <p className="mt-1 text-sm text-slate-500">Management System</p>
+            <h1 className="mt-4 text-[18px] font-semibold tracking-[0.14em] text-slate-800">K.N.A. Inter Pharma</h1>
           </div>
           <Link
             href="/login"

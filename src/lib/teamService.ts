@@ -20,6 +20,7 @@ export type TeamType = "marketing" | "sales" | "management" | "operations";
 export type TeamMember = {
   id: string;
   name: string;
+  displayName?: string;
   email: string;
   phone?: string;
   team: TeamType;

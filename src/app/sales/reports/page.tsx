@@ -8,6 +8,7 @@ import { COL } from "@/lib/collections";
 import { useAuth } from "@/lib/useAuth";
 import { AppLayout } from "@/components/AppLayout";
 import { type Order } from "@/lib/orderService";
+import { exportTableToExcel } from "@/lib/exportExcel";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
@@ -219,41 +220,27 @@ export default function SalesReportsPage() {
         setExporting("excel");
 
         try {
-            const headers = ["Order Number", "Clinic", "Sales Rep", "Date", "Subtotal", "Discount", "Total", "Status", "Payment"];
-            const rows = filteredOrders.map(o => [
-                o.orderNumber,
-                o.clinicName,
-                o.salesRepName || "",
-                fmtDate(o.createdAt),
-                o.subtotal,
-                o.discount,
-                o.total,
-                o.status,
-                o.paymentStatus,
-            ]);
+            const rows = filteredOrders.map(o => ({
+                orderNumber: o.orderNumber,
+                clinic: o.clinicName,
+                salesRep: o.salesRepName || "",
+                date: fmtDate(o.createdAt),
+                subtotal: o.subtotal,
+                discount: o.discount,
+                total: o.total,
+                status: o.status,
+                payment: o.paymentStatus,
+            }));
 
-            let csv = "\uFEFF";
-            csv += headers.join(",") + "\n";
-            rows.forEach(row => {
-                csv += row.map(cell => {
-                    const str = String(cell);
-                    return str.includes(",") ? `"${str}"` : str;
-                }).join(",") + "\n";
+            exportTableToExcel(rows, {
+                filename: "sales-report",
+                title: "รายงานการขาย",
+                summary: [
+                    ["Total Orders", stats.totalOrders],
+                    ["Total Sales", stats.totalSales],
+                    ["AOV", stats.aov],
+                ],
             });
-
-            csv += "\n";
-            csv += "Summary\n";
-            csv += `Total Orders,${stats.totalOrders}\n`;
-            csv += `Total Sales,${stats.totalSales}\n`;
-            csv += `AOV,${stats.aov}\n`;
-
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `sales-report-${new Date().toISOString().split("T")[0]}.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
         } catch (error) {
             console.error("Excel export error:", error);
             alert("เกิดข้อผิดพลาดในการส่งออก Excel");
@@ -354,7 +341,7 @@ export default function SalesReportsPage() {
                             ) : (
                                 <Download size={18} />
                             )}
-                            ส่งออก Excel (CSV)
+                            ส่งออก Excel
                         </button>
                         <button
                             onClick={exportPDF}

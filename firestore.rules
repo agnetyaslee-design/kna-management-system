@@ -19,6 +19,18 @@ service cloud.firestore {
     function isManagement() {
       return hasTeam('management');
     }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).changedKeys();
+    }
+
+    function isOrderStatusUpdate() {
+      return changedKeys().hasOnly(['status', 'updatedAt', 'shippedAt', 'deliveredAt', 'trackingNumber']);
+    }
+
+    function isPaymentStatusUpdate() {
+      return changedKeys().hasOnly(['paymentStatus', 'paidAmount', 'updatedAt']);
+    }
     
     //-------------------------------------------------------------------------
     // Users Collection
@@ -65,9 +77,19 @@ service cloud.firestore {
     match /kna_orders/{orderId} {
       // อ่าน: sales, operations, management
       allow read: if isSignedIn() && (hasTeam('sales') || hasTeam('operations') || isManagement());
-      
-      // เขียน: sales, management
-      allow write: if isSignedIn() && (hasTeam('sales') || isManagement());
+
+      // สร้าง: sales, management
+      allow create: if isSignedIn() && (hasTeam('sales') || isManagement());
+
+      // อัปเดต: management หรือ operations (เฉพาะสถานะจัดส่ง), management (เฉพาะสถานะชำระเงิน)
+      allow update: if isSignedIn() && (
+        isManagement() ||
+        (hasTeam('operations') && isOrderStatusUpdate()) ||
+        (isManagement() && isPaymentStatusUpdate())
+      );
+
+      // ลบ: management เท่านั้น
+      allow delete: if isManagement();
     }
     
     //-------------------------------------------------------------------------

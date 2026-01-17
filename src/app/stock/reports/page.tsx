@@ -7,6 +7,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
+import { exportTableToExcel } from "@/lib/exportExcel";
 import {
     type Product,
     type StockCurrent,
@@ -274,47 +275,30 @@ export default function ReportsPage() {
         }
     };
 
-    // Export to Excel (CSV)
+    // Export to Excel
     const exportExcel = async () => {
         setExporting("excel");
 
         try {
-            // Create CSV content
-            const headers = ["Code", "Product", "Category", "Stock", "Unit", "Cost Price", "Value"];
-            const rows = stats.allProducts.map(p => [
-                p.code,
-                p.name,
-                p.category || "",
-                p.currentStock,
-                p.unit,
-                p.costPrice || 0,
-                p.value,
-            ]);
+            const rows = stats.allProducts.map(p => ({
+                code: p.code,
+                product: p.name,
+                category: p.category || "",
+                stock: p.currentStock,
+                unit: p.unit,
+                costPrice: p.costPrice || 0,
+                value: p.value,
+            }));
 
-            let csv = "\uFEFF"; // BOM for UTF-8
-            csv += headers.join(",") + "\n";
-            rows.forEach(row => {
-                csv += row.map(cell => {
-                    const str = String(cell);
-                    return str.includes(",") ? `"${str}"` : str;
-                }).join(",") + "\n";
+            exportTableToExcel(rows, {
+                filename: "stock-report",
+                title: "รายงานสต็อก",
+                summary: [
+                    ["Total Products", stats.totalProducts],
+                    ["Total Items", stats.totalItems],
+                    ["Total Value", stats.totalValue],
+                ],
             });
-
-            // Summary at the end
-            csv += "\n";
-            csv += "Summary\n";
-            csv += `Total Products,${stats.totalProducts}\n`;
-            csv += `Total Items,${stats.totalItems}\n`;
-            csv += `Total Value,${stats.totalValue}\n`;
-
-            // Download
-            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `stock-report-${new Date().toISOString().split("T")[0]}.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
         } catch (error) {
             console.error("Excel export error:", error);
             alert("เกิดข้อผิดพลาดในการส่งออก Excel");
@@ -465,7 +449,7 @@ export default function ReportsPage() {
                             ) : (
                                 <Download size={18} />
                             )}
-                            ส่งออก Excel (CSV)
+                            ส่งออก Excel
                         </button>
                         <button
                             onClick={exportPDF}

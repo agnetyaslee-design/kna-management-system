@@ -167,9 +167,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // Show loading while checking auth
   if (authLoading || profileLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50">
         <div className="text-center">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-blue-600 border-t-transparent mx-auto"></div>
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent mx-auto"></div>
           <p className="mt-4 text-slate-600">กำลังตรวจสอบ...</p>
         </div>
       </div>
@@ -179,9 +179,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // If user has no team and is not super admin, show loading (waiting for redirect or data)
   if (user && !team && !userIsSuperAdmin) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50">
         <div className="text-center">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-blue-600 border-t-transparent mx-auto"></div>
+          <div className="h-12 w-12 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent mx-auto"></div>
           <p className="mt-4 text-slate-600">กำลังตรวจสอบสิทธิ์...</p>
         </div>
       </div>
@@ -190,28 +190,41 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   // Layout ปกติสำหรับหน้าอื่นๆ
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50">
+    <div className="min-h-screen text-slate-900 relative">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage: "url('/logo/logo-kna.png')",
+          backgroundRepeat: "repeat",
+          backgroundSize: "240px auto",
+          opacity: 0.05,
+          transform: "rotate(-6deg)",
+          transformOrigin: "center",
+          zIndex: 0,
+        }}
+      />
       {/* Modern Header */}
-      <header className="sticky top-0 z-50 border-b border-white/50 bg-white/70 backdrop-blur-xl shadow-sm">
-        <div className="mx-auto max-w-7xl px-4">
-          <div className="flex items-center justify-between h-16">
+      <header className="sticky top-0 z-50">
+        <div className="border-b border-slate-200/70 bg-white/80 backdrop-blur-xl shadow-sm">
+          <div className="mx-auto max-w-7xl px-4">
+            <div className="flex h-[60px] items-center justify-between gap-3">
             {/* Logo */}
-            <Link href="/dashboard" className="flex items-center gap-3 group">
+            <Link href="/dashboard" className="flex items-center gap-3 group shrink-0">
               <div className="relative">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-lg font-bold text-white shadow-lg shadow-blue-500/30 group-hover:shadow-xl group-hover:shadow-blue-500/40 transition-all group-hover:scale-105">
-                  K
+                <div className="flex h-8 w-[120px] sm:h-9 sm:w-[132px] lg:w-[140px] items-center justify-center rounded-xl border border-slate-200/70 bg-white/95 p-1 shadow-md shadow-slate-200/70 transition-all group-hover:shadow-lg group-hover:shadow-slate-200/80 group-hover:scale-[1.02]">
+                  <img
+                    src="/logo/logo-kna.png"
+                    alt="K.N.A. Inter Pharma"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
-                <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white animate-pulse" />
-              </div>
-              <div className="hidden sm:block">
-                <div className="text-[10px] font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 uppercase tracking-wider">K.N.A. Inter Pharma</div>
-                <div className="text-sm font-semibold text-slate-800">Management System</div>
               </div>
             </Link>
 
             {/* Navigation Pills */}
-            <nav className="hidden lg:flex items-center">
-              <div className="flex items-center bg-slate-100/80 rounded-full p-1 gap-0.5">
+            <nav className="hidden lg:flex items-center gap-1.5">
+              <div className="flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/70 p-1 shadow-sm backdrop-blur">
                 {NAV_ITEMS.map((item) => {
                   const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
                   return (
@@ -219,17 +232,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       href={item.href}
                       className={[
-                        "relative px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-200 flex items-center gap-1.5",
+                        "relative px-2.5 py-1.5 rounded-full text-[12px] font-medium transition-all duration-200 flex items-center gap-1.5",
                         isActive
-                          ? "bg-white text-blue-600 shadow-md shadow-blue-500/10"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-white/50",
+                          ? "bg-slate-900 text-white shadow-md shadow-slate-900/10"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100",
                       ].join(" ")}
                     >
-                      <span className="text-base">{item.icon}</span>
-                      <span className="hidden xl:inline">{item.label.replace(item.icon + " ", "")}</span>
-                      {isActive && (
-                        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-blue-600" />
-                      )}
+                      <span className="text-sm opacity-80">{item.icon}</span>
+                      <span>{item.label.replace(item.icon + " ", "")}</span>
                     </Link>
                   );
                 })}
@@ -240,16 +250,30 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/admin/users"
                   className={[
-                    "ml-2 px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 flex items-center gap-1.5",
+                    "ml-1 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wide transition-all duration-200 flex items-center gap-1.5",
                     pathname.startsWith("/admin")
-                      ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30"
-                      : "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/50",
+                      ? "bg-amber-500 text-white shadow-lg shadow-amber-500/30"
+                      : "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200/60",
                   ].join(" ")}
                 >
                   <span>👑</span>
                   <span>Admin</span>
                 </Link>
               )}
+
+              {/* Product Showcase Button - Special Design */}
+              <Link
+                href="/Product"
+                className={[
+                  "ml-1 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wide transition-all duration-200 flex items-center gap-1.5 group",
+                  pathname.startsWith("/Product")
+                    ? "bg-emerald-600 text-white shadow-lg shadow-emerald-500/30"
+                    : "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200/60 hover:border-transparent",
+                ].join(" ")}
+              >
+                <span className="text-base group-hover:animate-pulse">✨</span>
+                <span>Product</span>
+              </Link>
             </nav>
 
             {/* Right Side Actions */}
@@ -259,10 +283,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   {/* Settings Button */}
                   <Link
                     href="/settings"
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-all hover:bg-slate-200 hover:text-blue-600 hover:scale-105"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/70 bg-white/80 text-slate-600 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-900 hover:shadow-md"
                     title="ตั้งค่าระบบ"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
@@ -272,7 +296,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <div className="relative" ref={menuRef}>
                     <button
                       onClick={() => setShowUserMenu(!showUserMenu)}
-                      className="flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white pl-1.5 pr-3 py-1.5 shadow-sm transition-all hover:shadow-md hover:border-blue-200 group"
+                      className="flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/80 pl-1 pr-2.5 py-1 shadow-sm backdrop-blur transition-all hover:shadow-md hover:border-teal-200 group"
                     >
                       {/* Avatar */}
                       <div className="relative">
@@ -280,10 +304,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                           <img
                             src={user.photoURL}
                             alt=""
-                            className="h-8 w-8 rounded-full object-cover ring-2 ring-white"
+                            className="h-7 w-7 rounded-full object-cover ring-2 ring-white"
                           />
                         ) : (
-                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold ring-2 ring-white">
+                          <div className="h-7 w-7 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-[11px] font-bold ring-2 ring-white">
                             {user.displayName?.charAt(0) || user.email?.charAt(0) || "U"}
                           </div>
                         )}
@@ -292,15 +316,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
                       {/* Name & Role */}
                       <div className="hidden md:block text-left">
-                        <div className="text-sm font-semibold text-slate-800 leading-tight group-hover:text-blue-600 transition-colors">
+                        <div className="text-[13px] font-semibold text-slate-800 leading-tight group-hover:text-slate-900 transition-colors">
                           {user.displayName || user.email?.split("@")[0]}
                         </div>
                         <div className="flex items-center gap-1">
                           <span className={[
-                            "inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full",
-                            team === "management" ? "bg-purple-100 text-purple-700" :
-                              team === "operations" ? "bg-blue-100 text-blue-700" :
-                                team === "marketing" ? "bg-pink-100 text-pink-700" :
+                            "inline-flex items-center gap-0.5 text-[9px] font-medium px-1.5 py-0.5 rounded-full",
+                            team === "management" ? "bg-amber-100 text-amber-700" :
+                              team === "operations" ? "bg-teal-100 text-teal-700" :
+                                team === "marketing" ? "bg-rose-100 text-rose-700" :
                                   team === "sales" ? "bg-emerald-100 text-emerald-700" :
                                     "bg-slate-100 text-slate-600"
                           ].join(" ")}>
@@ -310,7 +334,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       </div>
 
                       {/* Dropdown Arrow */}
-                      <svg className={`w-4 h-4 text-slate-400 transition-transform ${showUserMenu ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className={`w-3 h-3 text-slate-400 transition-transform ${showUserMenu ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
                     </button>
@@ -322,7 +346,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         <div className="border-b border-slate-100 p-4">
                           <div className="flex items-center gap-3">
                             <div className="relative">
-                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white">
+                              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-lg font-bold text-white">
                                 {user.displayName?.charAt(0).toUpperCase() || user.email?.charAt(0).toUpperCase() || "U"}
                               </div>
                               <div className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`}></div>
@@ -338,11 +362,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                               <span className={`h-2 w-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
                               {isOnline ? 'ออนไลน์' : 'ออฟไลน์'}
                             </span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-700">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                               {getRoleIcon(userProfile?.role)} {getRoleLabel(userProfile?.role)}
                             </span>
                             {team && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2.5 py-1 text-xs font-medium text-purple-700">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-700">
                                 👥 {getTeamLabel(team)}
                               </span>
                             )}
@@ -406,9 +430,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
+        </div>
 
         {/* Mobile Nav */}
-        <nav className="lg:hidden flex items-center gap-1 px-4 py-2 overflow-x-auto border-t border-slate-100">
+        <nav className="lg:hidden flex items-center gap-1 px-4 py-2 overflow-x-auto border-t border-slate-200/70 bg-white/80 backdrop-blur">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
@@ -418,8 +443,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 className={[
                   "shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all",
                   isActive
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900",
                 ].join(" ")}
               >
                 {item.icon}
@@ -430,7 +455,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 relative z-10">
         {children}
       </main>
     </div>

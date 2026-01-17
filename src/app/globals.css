@@ -1,20 +1,77 @@
-/* src/app/globals.css */
+@import url("https://fonts.googleapis.com/css2?family=Chonburi&family=Kanit:wght@300;400;500;600;700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  /* เปลี่ยนพื้นหลังให้มี Gradient อ่อนๆ ดูพรีเมียมขึ้น */
-  @apply bg-gradient-to-br from-slate-50 via-gray-50 to-blue-50 text-slate-900 min-h-screen;
+:root {
+  color-scheme: light;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-strong: #ffffff;
+  --accent: #0f766e;
+  --accent-strong: #0b4f4a;
+  --accent-soft: #ccfbf1;
+  --ring: rgba(15, 118, 110, 0.22);
 }
 
-/* เพิ่ม Custom Class สำหรับการ์ดลอยๆ (Glass Effect) */
+body {
+  @apply min-h-screen text-slate-900 antialiased;
+  font-family: "Kanit", "Segoe UI", Tahoma, sans-serif;
+  background-color: #f7f6f2;
+  background-image:
+    radial-gradient(1100px circle at 8% -8%, rgba(15, 118, 110, 0.16), transparent 55%),
+    radial-gradient(900px circle at 92% -10%, rgba(14, 116, 144, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(247, 246, 242, 0.95));
+  background-attachment: fixed;
+}
+
+h1, h2, h3, .font-display {
+  font-family: "Chonburi", "Kanit", "Segoe UI", sans-serif;
+  letter-spacing: 0.2px;
+}
+
 @layer components {
-  .card-glass {
-    @apply bg-white/80 backdrop-blur-md border border-white/50 shadow-sm rounded-2xl;
+  .surface-card {
+    @apply rounded-2xl border border-slate-200/70 bg-white/80 shadow-sm backdrop-blur;
   }
-  
+
+  .surface-strong {
+    @apply rounded-2xl border border-slate-200/70 bg-white shadow-sm;
+  }
+
+  .surface-muted {
+    @apply rounded-2xl border border-slate-200/60 bg-slate-50/80;
+  }
+
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-blue-200;
+    @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1 hover:border-teal-200;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  .animate-rise {
+    animation: rise 0.6s ease-out both;
+  }
+  .animate-rise-1 {
+    animation: rise 0.6s ease-out 0.06s both;
+  }
+  .animate-rise-2 {
+    animation: rise 0.6s ease-out 0.12s both;
+  }
+  .animate-rise-3 {
+    animation: rise 0.6s ease-out 0.18s both;
   }
 }

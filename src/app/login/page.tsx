@@ -182,19 +182,20 @@ export default function LoginPage() {
 
           {/* Logo */}
           <div className="relative flex justify-center mb-6">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-purple-500/30 transform hover:scale-110 transition-transform">
-              <span className="text-3xl font-bold text-white">K</span>
+            <div className="h-24 w-48 sm:w-56 rounded-2xl bg-white/95 p-2.5 shadow-xl shadow-slate-900/20 backdrop-blur-sm transform hover:scale-[1.03] transition-transform">
+              <img
+                src="/logo/logo-kna.png"
+                alt="K.N.A. Inter Pharma"
+                className="h-full w-full object-contain"
+              />
             </div>
           </div>
 
           {/* Title */}
           <div className="relative text-center mb-8">
-            <h1 className="text-2xl font-bold text-white mb-2">
+            <h1 className="text-[20px] font-semibold tracking-[0.14em] text-white">
               K.N.A. Inter Pharma
             </h1>
-            <p className="text-white/60 text-sm">
-              Management System
-            </p>
           </div>
 
           {/* Error Message */}
