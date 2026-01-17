@@ -2,18 +2,18 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import {
-    Brain, Sparkles, Send, Mic, MicOff, Paperclip, RotateCcw,
+    Brain, Sparkles, Mic, MicOff, Paperclip, RotateCcw,
     Check, Edit3, Zap, Clock, AlertTriangle, History, ChevronDown,
     Linkedin, Facebook, Play, Youtube, X, Eye, EyeOff,
     Target, MessageSquare, TrendingUp, Shield, Volume2,
     Save, FolderOpen, Plus, Loader2, FileText, ChevronRight,
-    Calendar, Copy, CheckCircle2
+    Calendar, Copy
 } from 'lucide-react';
 import {
-    saveContent, listContents, loadContent,
+    saveContent, listContents,
     CEOContent, platformsToString, stringToPlatforms
 } from '@/lib/ceoStudioService';
-import { generateContent, generateContentMock, type GeneratedContent } from '@/lib/aiService';
+import { generateContent, generateContentMock } from '@/lib/aiService';
 import { useVoiceRecognition, useAudioVisualizer } from '@/lib/useVoiceRecognition';
 
 // --- Types ---

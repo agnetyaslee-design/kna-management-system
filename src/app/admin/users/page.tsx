@@ -86,7 +86,7 @@ export default function AdminUsersPage() {
         setSelectedUser(userRecord);
         setEditForm({
             displayName: userRecord.displayName || userRecord.name || "",
-            phone: (userRecord as any).phone || "",
+            phone: userRecord.phone || "",
             team: userRecord.team || "",
             role: userRecord.role || "",
             isActive: userRecord.isActive !== false,
@@ -116,8 +116,12 @@ export default function AdminUsersPage() {
                 setShowModal(false);
                 setSelectedUser(null);
             }, 1000);
-        } catch (error: any) {
-            setNotice({ type: "error", text: error?.message || "บันทึกไม่สำเร็จ" });
+        } catch (error: unknown) {
+            const message =
+                error instanceof Error
+                    ? error.message
+                    : "บันทึกไม่สำเร็จ";
+            setNotice({ type: "error", text: message });
         }
         setSaving(false);
     };
@@ -136,10 +140,14 @@ export default function AdminUsersPage() {
         }
     };
 
-    const formatDate = (ts: any) => {
+    const formatDate = (ts: Timestamp | Date | string | number | null | undefined) => {
         if (!ts) return "-";
         try {
-            const d = typeof ts?.toDate === "function" ? ts.toDate() : new Date(ts);
+            const d = ts instanceof Timestamp
+                ? ts.toDate()
+                : ts instanceof Date
+                    ? ts
+                    : new Date(ts);
             return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
         } catch {
             return "-";

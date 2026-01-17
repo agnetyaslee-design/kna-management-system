@@ -217,8 +217,6 @@ function OrbitingHeroProduct({
     ringColor = "#06b6d4",
     productIndex = 0,
     modelPath = "",
-    productName = "",
-    productCategory = "",
 }: {
     earthPosition: THREE.Vector3;
     orbitRadius?: number;
@@ -229,8 +227,6 @@ function OrbitingHeroProduct({
     ringColor?: string;
     productIndex?: number;
     modelPath?: string;
-    productName?: string;
-    productCategory?: string;
 }) {
     const groupRef = useRef<THREE.Group>(null!);
     const modelRef = useRef<THREE.Group>(null!);
@@ -412,8 +408,6 @@ function Scene() {
                     ringColor={product.ringColor}
                     productIndex={index}
                     modelPath={product.modelPath}
-                    productName={product.name}
-                    productCategory={product.category}
                 />
             ))}
 
