@@ -6,8 +6,8 @@ import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
 import { useAuth } from "@/lib/useAuth";
 import type { TeamType } from "@/lib/teamService";
-import type { Permission } from "@/lib/permissions";
-import { hasPermission, hasAllPermissions, hasAnyPermission } from "@/lib/permissions";
+import { can, normalizeRole, type Action, type Feature } from "@/lib/acl";
+import { isSuperAdmin } from "@/lib/permissions";
 
 export type UserProfile = {
   id: string;
@@ -38,7 +38,7 @@ export function usePermissions() {
           setUserProfile({
             id: snap.id,
             team: data.team as TeamType,
-            role: data.role || data.name,
+            role: typeof data.role === "string" ? data.role : undefined,
             name: data.name || data.displayName,
             email: data.email || user.email,
             isActive: data.isActive !== false,
@@ -48,7 +48,7 @@ export function usePermissions() {
           setUserProfile({
             id: user.uid,
             team: undefined,
-            role: "staff",
+            role: undefined,
             name: user.displayName || undefined,
             email: user.email || undefined,
             isActive: true,
@@ -62,7 +62,7 @@ export function usePermissions() {
         setUserProfile({
           id: user.uid,
           team: undefined,
-          role: "staff",
+          role: undefined,
           name: user.displayName || undefined,
           email: user.email || undefined,
           isActive: true,
@@ -74,25 +74,20 @@ export function usePermissions() {
     return () => unsub();
   }, [user]);
 
-  const checkPermission = (permission: Permission): boolean => {
-    return hasPermission(userProfile?.team, permission);
-  };
+  const role = isSuperAdmin(userProfile?.email || user?.email)
+    ? "super_admin"
+    : normalizeRole(userProfile?.role);
 
-  const checkAllPermissions = (permissions: Permission[]): boolean => {
-    return hasAllPermissions(userProfile?.team, permissions);
-  };
-
-  const checkAnyPermission = (permissions: Permission[]): boolean => {
-    return hasAnyPermission(userProfile?.team, permissions);
+  const checkAccess = (feature: Feature, action: Action): boolean => {
+    return can(role, feature, action);
   };
 
   return {
     user: userProfile,
     team: userProfile?.team,
+    role,
     loading: authLoading || loading,
-    hasPermission: checkPermission,
-    hasAllPermissions: checkAllPermissions,
-    hasAnyPermission: checkAnyPermission,
+    can: checkAccess,
   };
 }
 

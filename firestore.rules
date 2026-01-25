@@ -1,175 +1,250 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper Functions
     function isSignedIn() {
       return request.auth != null;
     }
-    
-    function getUserTeam() {
-      let userDoc = get(/databases/$(database)/documents/kna_users/$(request.auth.uid));
-      return userDoc.data.team;
+
+    // Keep in sync with src/lib/permissions.ts SUPER_ADMIN_EMAILS
+    function isSuperAdminEmail() {
+      return isSignedIn() && (
+        request.auth.token.email == 'agnetyaslee@gmail.com' ||
+        request.auth.token.email == 'eliyas.kna@gmail.com'
+      );
     }
-    
-    function hasTeam(team) {
-      return isSignedIn() && getUserTeam() == team;
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/kna_users/$(request.auth.uid));
     }
-    
-    function isManagement() {
-      return hasTeam('management');
+
+    function userRole() {
+      return userDoc().data.role;
+    }
+
+    function hasRole(role) {
+      return isSignedIn() && userRole() == role;
+    }
+
+    function isPrivileged() {
+      return hasRole('management') || hasRole('super_admin') || isSuperAdminEmail();
+    }
+
+    function canMarketing() {
+      return hasRole('marketing') || isPrivileged();
+    }
+
+    function canOrdersRead() {
+      return hasRole('sales') || hasRole('operations') || isPrivileged();
+    }
+
+    function canOrdersWrite() {
+      return hasRole('sales') || hasRole('operations') || isPrivileged();
+    }
+
+    function canClinicsRead() {
+      return hasRole('marketing') || hasRole('sales') || hasRole('operations') || isPrivileged();
+    }
+
+    function canClinicsWrite() {
+      return hasRole('sales') || isPrivileged();
+    }
+
+    function canTeamRead() {
+      return hasRole('operations') || isPrivileged();
+    }
+
+    function canStockRead() {
+      return hasRole('operations') || isPrivileged();
+    }
+
+    function canStockReadForOrders() {
+      return canStockRead() || hasRole('sales');
+    }
+
+    function canStockWrite() {
+      return hasRole('operations') || isPrivileged();
     }
 
     function changedKeys() {
       return request.resource.data.diff(resource.data).changedKeys();
     }
 
-    function isOrderStatusUpdate() {
-      return changedKeys().hasOnly(['status', 'updatedAt', 'shippedAt', 'deliveredAt', 'trackingNumber']);
+    function selfUserCreateAllowed() {
+      return request.resource.data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'name',
+        'email',
+        'phone',
+        'photoURL',
+        'createdAt',
+        'updatedAt',
+        'isActive'
+      ]);
     }
 
-    function isPaymentStatusUpdate() {
-      return changedKeys().hasOnly(['paymentStatus', 'paidAmount', 'updatedAt']);
+    function selfUserUpdateAllowed() {
+      return changedKeys().hasOnly([
+        'displayName',
+        'name',
+        'phone',
+        'photoURL',
+        'updatedAt',
+        'lastSeen',
+        'isOnline'
+      ]);
     }
-    
+
+    function isUserActiveToggleOnly() {
+      return changedKeys().hasOnly(['isActive', 'updatedAt']);
+    }
+
     //-------------------------------------------------------------------------
     // Users Collection
     //-------------------------------------------------------------------------
     match /kna_users/{userId} {
-      // อ่าน: อ่านได้เฉพาะตัวเอง หรือ management
-      allow get: if isSignedIn() && (request.auth.uid == userId || isManagement());
-      
-      // List: management เท่านั้น
-      allow list: if isManagement();
-      
-      // สร้าง: สร้างได้เฉพาะตัวเอง (ตอนล็อกอินครั้งแรก)
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      
-      // อัปเดต: อัปเดตได้เฉพาะตัวเอง หรือ management
-      allow update: if isSignedIn() && (request.auth.uid == userId || isManagement());
-      
-      // ลบ: management เท่านั้น
-      allow delete: if isManagement();
+      allow get: if isSignedIn() && (request.auth.uid == userId || canTeamRead());
+      allow list: if canTeamRead();
+      allow create: if (isSignedIn() && request.auth.uid == userId && selfUserCreateAllowed()) || isPrivileged();
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId && selfUserUpdateAllowed()) ||
+        (hasRole('operations') && isUserActiveToggleOnly()) ||
+        isPrivileged()
+      );
+      allow delete: if isPrivileged();
     }
-    
+
+    match /kna_users/{userId}/settings/{settingId} {
+      allow read, write: if isSignedIn() && (request.auth.uid == userId || isPrivileged());
+    }
+
     //-------------------------------------------------------------------------
     // Marketing Collections
     //-------------------------------------------------------------------------
     match /kna_marketing_campaigns/{campaignId} {
-      // อ่าน: marketing, management
-      allow read: if isSignedIn() && (hasTeam('marketing') || isManagement());
-      
-      // เขียน: marketing, management
-      allow write: if isSignedIn() && (hasTeam('marketing') || isManagement());
+      allow read, write: if canMarketing();
     }
-    
+
     match /kna_marketing_leads/{leadId} {
-      // อ่าน: marketing, management
-      allow read: if isSignedIn() && (hasTeam('marketing') || isManagement());
-      
-      // เขียน: marketing, management
-      allow write: if isSignedIn() && (hasTeam('marketing') || isManagement());
+      allow read, write: if canMarketing();
     }
-    
+
+    match /kna_marketing_tasks/{taskId} {
+      allow read, write: if canMarketing();
+    }
+
+    match /kna_design_jobs/{jobId} {
+      allow read, write: if canMarketing();
+    }
+
+    match /kna_studio_projects/{projectId} {
+      allow read, write: if canMarketing();
+    }
+
+    match /kna_studio_tasks/{taskId} {
+      allow read, write: if canMarketing();
+    }
+
+    match /kna_studio_assets/{assetId} {
+      allow read, write: if canMarketing();
+    }
+
+    match /kna_studio_reviews/{reviewId} {
+      allow read, write: if canMarketing();
+    }
+
+    match /kna_studio_comments/{commentId} {
+      allow read, write: if canMarketing();
+    }
+
     //-------------------------------------------------------------------------
-    // Sales & Orders Collections
+    // Orders Collections
     //-------------------------------------------------------------------------
     match /kna_orders/{orderId} {
-      // อ่าน: sales, operations, management
-      allow read: if isSignedIn() && (hasTeam('sales') || hasTeam('operations') || isManagement());
-
-      // สร้าง: sales, management
-      allow create: if isSignedIn() && (hasTeam('sales') || isManagement());
-
-      // อัปเดต: management หรือ operations (เฉพาะสถานะจัดส่ง), management (เฉพาะสถานะชำระเงิน)
-      allow update: if isSignedIn() && (
-        isManagement() ||
-        (hasTeam('operations') && isOrderStatusUpdate()) ||
-        (isManagement() && isPaymentStatusUpdate())
-      );
-
-      // ลบ: management เท่านั้น
-      allow delete: if isManagement();
+      allow read: if canOrdersRead();
+      allow create: if hasRole('sales') || isPrivileged();
+      allow update: if hasRole('sales') || hasRole('operations') || isPrivileged();
+      allow delete: if isPrivileged();
     }
-    
+
+    match /kna_order_items/{itemId} {
+      allow read: if canOrdersRead();
+      allow create, update: if canOrdersWrite();
+      allow delete: if isPrivileged();
+    }
+
     //-------------------------------------------------------------------------
-    // Clinics Collection
+    // Clinics Collections
     //-------------------------------------------------------------------------
     match /kna_clinics/{clinicId} {
-      // อ่าน: marketing, sales, operations, management
-      allow read: if isSignedIn() && (
-        hasTeam('marketing') || 
-        hasTeam('sales') || 
-        hasTeam('operations') || 
-        isManagement()
-      );
-      
-      // เขียน: sales, management
-      allow write: if isSignedIn() && (hasTeam('sales') || isManagement());
+      allow read: if canClinicsRead();
+      allow create, update, delete: if canClinicsWrite();
     }
-    
+
     match /kna_clinic_contacts/{contactId} {
-      // อ่าน: marketing, sales, operations, management
-      allow read: if isSignedIn() && (
-        hasTeam('marketing') || 
-        hasTeam('sales') || 
-        hasTeam('operations') || 
-        isManagement()
-      );
-      
-      // เขียน: sales, management
-      allow write: if isSignedIn() && (hasTeam('sales') || isManagement());
+      allow read: if canClinicsRead();
+      allow create, update, delete: if canClinicsWrite();
     }
-    
+
     //-------------------------------------------------------------------------
     // Stock Collections
     //-------------------------------------------------------------------------
     match /kna_products/{productId} {
-      // อ่าน: operations, management
-      allow read: if isSignedIn() && (hasTeam('operations') || isManagement());
-      
-      // เขียน: operations, management
-      allow write: if isSignedIn() && (hasTeam('operations') || isManagement());
+      allow read: if canStockReadForOrders();
+      allow create, update, delete: if canStockWrite();
     }
-    
+
+    match /kna_variants/{variantId} {
+      allow read: if canStockReadForOrders();
+      allow create, update, delete: if canStockWrite();
+    }
+
+    match /kna_lots/{lotId} {
+      allow read: if canStockReadForOrders();
+      allow create, update, delete: if canStockWrite();
+    }
+
+    match /kna_variant_stock/{stockId} {
+      allow read: if canStockReadForOrders();
+      allow create, update, delete: if canStockWrite();
+    }
+
     match /kna_warehouses/{warehouseId} {
-      // อ่าน: operations, management
-      allow read: if isSignedIn() && (hasTeam('operations') || isManagement());
-      
-      // เขียน: operations, management
-      allow write: if isSignedIn() && (hasTeam('operations') || isManagement());
+      allow read: if canStockReadForOrders();
+      allow create, update, delete: if canStockWrite();
     }
-    
-    match /kna_stock_current/{stockId} {
-      // อ่าน: operations, management
-      allow read: if isSignedIn() && (hasTeam('operations') || isManagement());
-      
-      // เขียน: operations, management
-      allow write: if isSignedIn() && (hasTeam('operations') || isManagement());
+
+    match /kna_categories/{categoryId} {
+      allow read: if canStockRead();
+      allow create, update, delete: if canStockWrite();
     }
-    
+
+    match /kna_stock_transfers/{transferId} {
+      allow read: if canStockRead();
+      allow create: if canStockWrite();
+      allow update, delete: if false;
+    }
+
     match /kna_stock_movements/{movementId} {
-      // อ่าน: operations, management
-      allow read: if isSignedIn() && (hasTeam('operations') || isManagement());
-      
-      // เขียน: operations, management
-      allow write: if isSignedIn() && (hasTeam('operations') || isManagement());
+      allow read: if canStockRead();
+      allow create: if canStockWrite();
+      allow update, delete: if false;
     }
-    
+
     //-------------------------------------------------------------------------
-    // Team Collection (Management only)
+    // Team Collection
     //-------------------------------------------------------------------------
     match /kna_teams/{teamId} {
-      allow read, write: if isManagement();
+      allow read, write: if isPrivileged();
     }
-    
+
     //-------------------------------------------------------------------------
-    // Settings Collection (Management only)
+    // Settings Collection
     //-------------------------------------------------------------------------
     match /kna_settings/{settingId} {
-      allow read, write: if isManagement();
+      allow read, write: if isPrivileged();
     }
-    
+
     //-------------------------------------------------------------------------
     // Default: Deny all other collections
     //-------------------------------------------------------------------------
