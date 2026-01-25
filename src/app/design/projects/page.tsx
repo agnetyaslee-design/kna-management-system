@@ -50,7 +50,7 @@ function ProjectWorkspaceContent() {
     const searchParams = useSearchParams();
     const projectId = searchParams.get('id');
     const { user, loading: authLoading } = useAuth();
-    const { hasPermission, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
 
     const [projects, setProjects] = useState<StudioProject[]>([]);
     const [tasks, setTasks] = useState<StudioTask[]>([]);
@@ -158,7 +158,7 @@ function ProjectWorkspaceContent() {
     }, {} as Record<TaskStatus, StudioTask[]>);
 
     // Permission check
-    if (!permLoading && !hasPermission("marketing.view")) {
+    if (!permLoading && !can("marketing", "read")) {
         return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึง Creative Studio" />;
     }
 

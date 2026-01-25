@@ -461,7 +461,7 @@ function CreateProjectModal({
 
 export default function CreativeStudioPage() {
   const { user, loading: authLoading } = useAuth();
-  const { hasPermission, loading: permLoading } = usePermissions();
+  const { can, loading: permLoading } = usePermissions();
   const [view, setView] = useState<ViewMode>('HUB');
   const [projects, setProjects] = useState<StudioProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -514,7 +514,7 @@ export default function CreativeStudioPage() {
   };
 
   // Permission check
-  if (!permLoading && !hasPermission("marketing.view")) {
+  if (!permLoading && !can("marketing", "read")) {
     return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึง Creative Studio" />;
   }
 

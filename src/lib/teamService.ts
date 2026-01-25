@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
+import { normalizeRole } from "@/lib/acl";
 
 export type TeamType = "marketing" | "sales" | "management" | "operations";
 
@@ -46,13 +47,14 @@ export async function addTeamMember(input: AddTeamMemberInput) {
   if (!input.email?.trim()) throw new Error("กรุณาใส่อีเมล");
   if (!input.team) throw new Error("กรุณาเลือกทีม");
 
+  const resolvedRole = normalizeRole(input.role) || input.team;
   const ref = await addDoc(collection(db, COL.users), {
     displayName: input.name.trim(),
     name: input.name.trim(),
     email: input.email.trim().toLowerCase(),
     phone: input.phone?.trim() || "",
     team: input.team,
-    role: input.role?.trim() || "staff",
+    role: resolvedRole,
     photoURL: input.photoURL || "",
     isActive: true,
     joinedAt: serverTimestamp(),
@@ -65,8 +67,12 @@ export async function addTeamMember(input: AddTeamMemberInput) {
 
 export async function updateTeamMember(id: string, data: Partial<AddTeamMemberInput & { isActive: boolean }>) {
   const ref = doc(db, COL.users, id);
+  const updates: Partial<AddTeamMemberInput & { isActive: boolean }> & { updatedAt?: any } = { ...data };
+  if (data.team && !data.role) {
+    updates.role = data.team;
+  }
   await updateDoc(ref, {
-    ...data,
+    ...updates,
     updatedAt: serverTimestamp(),
   });
 }

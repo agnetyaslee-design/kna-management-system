@@ -8,6 +8,7 @@ import { COL } from "@/lib/collections";
 import { useAuth } from "@/lib/useAuth";
 import { usePermissions } from "@/lib/usePermissions";
 import { AppLayout } from "@/components/AppLayout";
+import { AccessDenied } from "@/components/AccessDenied";
 import {
     type Order,
     type OrderStatus,
@@ -55,7 +56,7 @@ const STATUS_OPTIONS: { value: string; label: string; icon: any; color: string }
 
 export default function OrdersPage() {
     const { user, loading } = useAuth();
-    const { team, loading: permissionsLoading } = usePermissions();
+    const { can, loading: permissionsLoading } = usePermissions();
     const [orders, setOrders] = useState<Order[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
@@ -64,6 +65,10 @@ export default function OrdersPage() {
 
     useEffect(() => {
         if (!user) return;
+        if (!can("orders", "read")) {
+            setOrders([]);
+            return;
+        }
 
         const q = query(
             collection(db, COL.orders),
@@ -76,7 +81,7 @@ export default function OrdersPage() {
         });
 
         return () => unsub();
-    }, [user]);
+    }, [user, can]);
 
     const filteredOrders = useMemo(() => {
         return orders.filter((o) => {
@@ -98,7 +103,7 @@ export default function OrdersPage() {
         unpaid: orders.filter(o => o.paymentStatus === "unpaid").length,
     }), [orders]);
 
-    const canEditStatus = team === "operations" || team === "management";
+    const canEditStatus = can("orders", "update");
 
     const handleStatusChange = async (orderId: string, newStatus: OrderStatus) => {
         if (!canEditStatus) return;
@@ -115,6 +120,10 @@ export default function OrdersPage() {
                 <div className="text-sm text-slate-600">กำลังโหลด...</div>
             </div>
         );
+    }
+
+    if (!can("orders", "read")) {
+        return <AccessDenied message="Access denied" />;
     }
 
     return (
@@ -136,11 +145,13 @@ export default function OrdersPage() {
                         </div>
                     </div>
 
-                    <Link href="/sales/orders/new">
-                        <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium shadow-lg shadow-emerald-200 hover:bg-emerald-700">
-                            <Plus size={18} /> สร้างออเดอร์
-                        </button>
-                    </Link>
+                    {can("orders", "create") && (
+                        <Link href="/sales/orders/new">
+                            <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium shadow-lg shadow-emerald-200 hover:bg-emerald-700">
+                                <Plus size={18} /> สร้างออเดอร์
+                            </button>
+                        </Link>
+                    )}
                 </div>
 
                 {/* Status Tabs */}
@@ -308,7 +319,7 @@ export default function OrdersPage() {
                                         {selectedOrder.items.map((item, idx) => (
                                             <div key={idx} className="flex justify-between">
                                                 <span className="text-slate-700">
-                                                    {item.productName} x {item.quantity}
+                                                    {item.product_name ? `${item.product_name} - ${item.variant_name}` : item.variant_name} x {item.quantity}
                                                 </span>
                                                 <span className="font-medium text-slate-800">{thb(item.total)}</span>
                                             </div>

@@ -21,7 +21,7 @@ import {
 
 export default function ReviewCenterPage() {
     const { user, loading: authLoading } = useAuth();
-    const { hasPermission, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
 
     const [tasks, setTasks] = useState<StudioTask[]>([]);
     const [reviews, setReviews] = useState<StudioReview[]>([]);
@@ -116,7 +116,7 @@ export default function ReviewCenterPage() {
     const rejectedCount = reviews.filter(r => r.status === 'rejected').length;
 
     // Permission check
-    if (!permLoading && !hasPermission("marketing.view")) {
+    if (!permLoading && !can("marketing", "read")) {
         return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึง Creative Studio" />;
     }
 

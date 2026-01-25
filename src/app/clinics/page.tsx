@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
+import { usePermissions } from "@/lib/usePermissions";
 import Link from 'next/link';
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
+import { AccessDenied } from "@/components/AccessDenied";
 import {
   addClinic,
   getClinicTypeLabel,
@@ -36,6 +38,7 @@ const PROVINCES = [
 
 export default function ClinicsPage() {
   const { user, loading } = useAuth();
+  const { can, loading: permLoading } = usePermissions();
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [salesReps, setSalesReps] = useState<TeamMember[]>([]);
@@ -60,7 +63,7 @@ export default function ClinicsPage() {
   });
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !can("clinics", "read")) return;
 
     const unsubClinics = onSnapshot(
       query(collection(db, COL.clinics), orderBy("name")),
@@ -73,21 +76,23 @@ export default function ClinicsPage() {
       }
     );
 
-    const unsubSales = onSnapshot(
-      query(collection(db, COL.users), where("team", "==", "sales")),
-      (snap) => {
-        setSalesReps(snap.docs.map((d) => ({ id: d.id, ...d.data() } as TeamMember)));
-      },
-      (error) => {
-        console.error("Error fetching sales reps:", error);
-      }
-    );
+    const unsubSales = can("clinics", "create") || can("clinics", "update")
+      ? onSnapshot(
+          query(collection(db, COL.users), where("team", "==", "sales")),
+          (snap) => {
+            setSalesReps(snap.docs.map((d) => ({ id: d.id, ...d.data() } as TeamMember)));
+          },
+          (error) => {
+            console.error("Error fetching sales reps:", error);
+          }
+        )
+      : () => {};
 
     return () => {
       unsubClinics();
       unsubSales();
     };
-  }, [user]);
+  }, [user, can]);
 
   const filteredClinics = useMemo(() => {
     return clinics.filter((c) => {
@@ -130,12 +135,16 @@ export default function ClinicsPage() {
     }
   };
 
-  if (loading || !user) {
+  if (loading || permLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-sm text-slate-600">กำลังโหลด...</div>
       </div>
     );
+  }
+
+  if (!can("clinics", "read")) {
+    return <AccessDenied message="Access denied" />;
   }
 
   return (
@@ -145,12 +154,14 @@ export default function ClinicsPage() {
           <h1 className="text-2xl font-bold text-slate-800">🏥 คลินิก CRM</h1>
           <p className="text-slate-500">ลูกค้าคลินิกทั้งหมด {clinics.length} แห่ง</p>
         </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="rounded-xl bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700"
-        >
-          + เพิ่มคลินิก
-        </button>
+        {can("clinics", "create") && (
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="rounded-xl bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700"
+          >
+            + เพิ่มคลินิก
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -189,7 +200,7 @@ export default function ClinicsPage() {
       </div>
 
       {/* Add Form */}
-      {showForm && (
+      {showForm && can("clinics", "create") && (
         <div className="mb-6 rounded-2xl border bg-white p-5 shadow-sm">
           <h2 className="mb-4 text-lg font-bold text-slate-800">เพิ่มคลินิกใหม่</h2>
           <form onSubmit={submitForm} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -443,5 +454,4 @@ export default function ClinicsPage() {
     </AppLayout>
   );
 }
-
 

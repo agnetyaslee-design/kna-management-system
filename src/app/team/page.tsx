@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/useAuth";
 import { usePermissions } from "@/lib/usePermissions";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
+import { AccessDenied } from "@/components/AccessDenied";
 import {
   addTeamMember,
   updateTeamMember,
@@ -18,7 +19,7 @@ import {
 
 export default function TeamPage() {
   const { user, loading } = useAuth();
-  const { team, hasPermission } = usePermissions();
+  const { can, loading: permLoading } = usePermissions();
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [showForm, setShowForm] = useState(false);
@@ -81,12 +82,16 @@ export default function TeamPage() {
     }
   };
 
-  if (loading || !user) {
+  if (loading || permLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-sm text-slate-600">กำลังโหลด...</div>
       </div>
     );
+  }
+
+  if (!can("team", "read")) {
+    return <AccessDenied message="Access denied" />;
   }
 
   return (
@@ -97,7 +102,7 @@ export default function TeamPage() {
           <p className="text-slate-500">พนักงานทั้งหมด {teamMembers.length} คน</p>
         </div>
         {/* แสดงปุ่มเฉพาะ Operations/Management ที่มีสิทธิ์ team.edit */}
-        {hasPermission("team.edit") && (
+        {can("team", "create") && (
           <button
             onClick={() => setShowForm(!showForm)}
             className="rounded-xl bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700"
@@ -141,7 +146,7 @@ export default function TeamPage() {
       </div>
 
       {/* Add Form */}
-      {showForm && (
+      {showForm && can("team", "create") && (
         <div className="mb-6 rounded-2xl border bg-white p-5 shadow-sm">
           <h2 className="mb-4 text-lg font-bold text-slate-800">เพิ่มพนักงานใหม่</h2>
           <form onSubmit={submitForm} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -271,7 +276,7 @@ export default function TeamPage() {
                 {member.isActive ? "✓ Active" : "Inactive"}
               </span>
               {/* แสดงปุ่มปิดใช้งานเฉพาะ Operations เท่านั้น */}
-              {team === "operations" ? (
+              {can("team", "update") ? (
                 <button
                   onClick={() => toggleActive(member)}
                   className="text-xs text-slate-500 hover:text-slate-700"
@@ -279,7 +284,7 @@ export default function TeamPage() {
                   {member.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}
                 </button>
               ) : (
-                <span className="text-xs text-slate-400">เฉพาะ Operations</span>
+                <span className="text-xs text-slate-400">ไม่มีสิทธิ์</span>
               )}
             </div>
           </div>
@@ -295,6 +300,4 @@ export default function TeamPage() {
     </AppLayout>
   );
 }
-
-
 

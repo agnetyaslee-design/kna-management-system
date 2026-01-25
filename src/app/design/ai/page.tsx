@@ -30,7 +30,7 @@ const QUICK_PROMPTS = [
 
 export default function AIAssistantPage() {
     const { user, loading: authLoading } = useAuth();
-    const { hasPermission, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
 
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
@@ -158,7 +158,7 @@ export default function AIAssistantPage() {
     };
 
     // Permission check
-    if (!permLoading && !hasPermission("marketing.view")) {
+    if (!permLoading && !can("marketing", "read")) {
         return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึง Creative Studio" />;
     }
 

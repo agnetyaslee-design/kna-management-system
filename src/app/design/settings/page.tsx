@@ -14,11 +14,11 @@ type SettingsTab = 'workflow' | 'roles' | 'brand' | 'notifications';
 
 export default function StudioSettingsPage() {
     const { user, loading: authLoading } = useAuth();
-    const { hasPermission, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
     const [activeTab, setActiveTab] = useState<SettingsTab>('workflow');
 
     // Permission check
-    if (!permLoading && !hasPermission("marketing.edit")) {
+    if (!permLoading && !can("marketing", "update")) {
         return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึงการตั้งค่า Creative Studio" />;
     }
 

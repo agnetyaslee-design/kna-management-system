@@ -1,8 +1,10 @@
 export const COL = {
   // Stock Management
   products: "kna_products",
+  variants: "kna_variants",
+  lots: "kna_lots",
+  variantStock: "kna_variant_stock",
   warehouses: "kna_warehouses",
-  stockCurrent: "kna_stock_current",
   stockMovements: "kna_stock_movements",
   categories: "kna_categories",
   stockTransfers: "kna_stock_transfers",
@@ -36,4 +38,3 @@ export const COL = {
   // Settings
   settings: "kna_settings",
 } as const;
-

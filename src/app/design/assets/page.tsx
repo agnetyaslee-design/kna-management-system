@@ -26,7 +26,7 @@ const ASSET_TYPE_CONFIG: Record<string, { icon: any; color: string; label: strin
 
 export default function AssetLibraryPage() {
     const { user, loading: authLoading } = useAuth();
-    const { hasPermission, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
 
     const [projects, setProjects] = useState<Project[]>([]);
     const [assets, setAssets] = useState<Asset[]>([]);
@@ -127,7 +127,7 @@ export default function AssetLibraryPage() {
     };
 
     // Permission check
-    if (!permLoading && !hasPermission("marketing.view")) {
+    if (!permLoading && !can("marketing", "read")) {
         return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึง Creative Studio" />;
     }
 

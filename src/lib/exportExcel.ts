@@ -29,14 +29,6 @@ const toTitle = (key: string) =>
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .trim();
 
-const getDefaultColumns = <T extends Record<string, unknown>>(
-  row: T
-): ColumnDef[] =>
-  Object.keys(row).map((key) => ({
-    key,
-    label: toTitle(key),
-  }));
-
 const formatCell = (value: unknown) => {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
@@ -50,7 +42,9 @@ export function exportTableToExcel<T extends Record<string, unknown>>(
 ) {
   if (!rows || rows.length === 0) return;
 
-  const columns = options.columns ?? getDefaultColumns(rows[0]);
+  const columns =
+    options.columns ||
+    Object.keys(rows[0]).map((key) => ({ key, label: toTitle(key) }));
   const now = new Date().toLocaleString("th-TH");
   const title = options.title ? escapeHtml(options.title) : "";
   const subtitle = escapeHtml(options.subtitle || `Generated: ${now}`);

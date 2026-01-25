@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/useAuth";
 import { usePermissions } from "@/lib/usePermissions";
 import { AppLayout } from "@/components/AppLayout";
 import { getTeamLabel, getTeamColor, type TeamType } from "@/lib/teamService";
-import { isSuperAdmin } from "@/lib/permissions";
+import { type Role } from "@/lib/acl";
 
 type UserRecord = {
     id: string;
@@ -18,7 +18,7 @@ type UserRecord = {
     email?: string;
     phone?: string;
     team?: TeamType;
-    role?: string;
+    role?: Role | string;
     isActive?: boolean;
     isOnline?: boolean;
     photoURL?: string;
@@ -31,7 +31,7 @@ type FilterType = "all" | "pending" | "active" | "inactive";
 export default function AdminUsersPage() {
     const router = useRouter();
     const { user, loading } = useAuth();
-    const { team, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
     const [users, setUsers] = useState<UserRecord[]>([]);
     const [filter, setFilter] = useState<FilterType>("all");
     const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
@@ -44,23 +44,20 @@ export default function AdminUsersPage() {
         displayName: "",
         phone: "",
         team: "" as TeamType | "",
-        role: "",
         isActive: true,
     });
 
-    // Check if current user is admin (operations or management) or super admin
-    const userIsSuperAdmin = isSuperAdmin(user?.email);
-    const isAdmin = team === "operations" || team === "management" || userIsSuperAdmin;
+    const canManageUsers = can("team", "create") || can("team", "delete");
 
     useEffect(() => {
-        if (!loading && !permLoading && !isAdmin) {
+        if (!loading && !permLoading && !canManageUsers) {
             router.replace("/dashboard");
         }
-    }, [loading, permLoading, isAdmin, router]);
+    }, [loading, permLoading, canManageUsers, router]);
 
     // Listen to users collection
     useEffect(() => {
-        if (!user || !isAdmin) return;
+        if (!user || !canManageUsers) return;
 
         const q = query(collection(db, COL.users), orderBy("createdAt", "desc"));
         const unsub = onSnapshot(q, (snap) => {
@@ -68,18 +65,18 @@ export default function AdminUsersPage() {
         });
 
         return () => unsub();
-    }, [user, isAdmin]);
+    }, [user, canManageUsers]);
 
     // Filter users
     const filteredUsers = users.filter((u) => {
-        if (filter === "pending") return !u.team;
-        if (filter === "active") return u.team && u.isActive !== false;
+        if (filter === "pending") return !u.role;
+        if (filter === "active") return u.role && u.isActive !== false;
         if (filter === "inactive") return u.isActive === false;
         return true;
     });
 
-    const pendingCount = users.filter((u) => !u.team).length;
-    const activeCount = users.filter((u) => u.team && u.isActive !== false).length;
+    const pendingCount = users.filter((u) => !u.role).length;
+    const activeCount = users.filter((u) => u.role && u.isActive !== false).length;
     const inactiveCount = users.filter((u) => u.isActive === false).length;
 
     const openUserModal = (userRecord: UserRecord) => {
@@ -88,7 +85,6 @@ export default function AdminUsersPage() {
             displayName: userRecord.displayName || userRecord.name || "",
             phone: userRecord.phone || "",
             team: userRecord.team || "",
-            role: userRecord.role || "",
             isActive: userRecord.isActive !== false,
         });
         setShowModal(true);
@@ -107,7 +103,7 @@ export default function AdminUsersPage() {
                 name: editForm.displayName,
                 phone: editForm.phone,
                 team: editForm.team || null,
-                role: editForm.role || null,
+                role: editForm.team || null,
                 isActive: editForm.isActive,
                 updatedAt: serverTimestamp(),
             });
@@ -131,7 +127,7 @@ export default function AdminUsersPage() {
             const userRef = doc(db, COL.users, userRecord.id);
             await updateDoc(userRef, {
                 team: teamValue,
-                role: "staff",
+                role: teamValue,
                 isActive: true,
                 updatedAt: serverTimestamp(),
             });
@@ -162,7 +158,7 @@ export default function AdminUsersPage() {
         );
     }
 
-    if (!isAdmin) {
+    if (!canManageUsers) {
         return null;
     }
 
@@ -364,30 +360,19 @@ export default function AdminUsersPage() {
                             </div>
 
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Team *</label>
+                                <div className="sm:col-span-2">
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">Role *</label>
                                     <select
                                         value={editForm.team}
                                         onChange={(e) => setEditForm({ ...editForm, team: e.target.value as TeamType })}
                                         className="w-full rounded-xl border px-4 py-2.5 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
                                     >
-                                        <option value="">-- เลือก Team --</option>
+                                        <option value="">-- เลือก Role --</option>
                                         <option value="sales">🛒 Sales</option>
                                         <option value="marketing">🎯 Marketing</option>
                                         <option value="operations">📦 Operations</option>
                                         <option value="management">👑 Management</option>
                                     </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Role</label>
-                                    <input
-                                        type="text"
-                                        value={editForm.role}
-                                        onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
-                                        className="w-full rounded-xl border px-4 py-2.5 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                                        placeholder="เช่น Manager, Staff"
-                                    />
                                 </div>
                             </div>
 

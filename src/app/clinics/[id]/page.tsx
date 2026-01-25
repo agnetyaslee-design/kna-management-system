@@ -6,6 +6,8 @@ import { doc, getDoc, collection, query, where, orderBy, onSnapshot } from 'fire
 import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
+import { AccessDenied } from "@/components/AccessDenied";
+import { usePermissions } from "@/lib/usePermissions";
 import {
   ArrowLeft,
   MapPin,
@@ -65,6 +67,7 @@ export default function ClinicDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
+  const { can, loading: permLoading } = usePermissions();
 
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -81,7 +84,7 @@ export default function ClinicDetailPage() {
   });
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || !can("clinics", "read")) return;
 
     // Fetch Clinic
     const unsubClinic = onSnapshot(doc(db, COL.clinics, id), (doc) => {
@@ -94,26 +97,27 @@ export default function ClinicDetailPage() {
     });
 
     // Fetch Orders (Removed orderBy to avoid index issues for now)
-    const q = query(
-      collection(db, COL.orders),
-      where("clinicId", "==", id)
-    );
-    const unsubOrders = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Order));
-      // Client-side sort
-      data.sort((a, b) => {
-        const tA = a.createdAt?.toMillis?.() || 0;
-        const tB = b.createdAt?.toMillis?.() || 0;
-        return tB - tA;
-      });
-      setOrders(data);
-    });
+    const unsubOrders = can("orders", "read")
+      ? onSnapshot(
+          query(collection(db, COL.orders), where("clinicId", "==", id)),
+          (snapshot) => {
+            const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Order));
+            // Client-side sort
+            data.sort((a, b) => {
+              const tA = a.createdAt?.toMillis?.() || 0;
+              const tB = b.createdAt?.toMillis?.() || 0;
+              return tB - tA;
+            });
+            setOrders(data);
+          }
+        )
+      : () => {};
 
     return () => {
       unsubClinic();
       unsubOrders();
     };
-  }, [id]);
+  }, [id, can]);
 
   useEffect(() => {
     if (!clinic) return;
@@ -127,7 +131,7 @@ export default function ClinicDetailPage() {
     });
   }, [clinic]);
 
-  if (loading) {
+  if (loading || permLoading) {
     return (
       <AppLayout>
         <div className="h-screen flex items-center justify-center text-slate-500">
@@ -135,6 +139,10 @@ export default function ClinicDetailPage() {
         </div>
       </AppLayout>
     );
+  }
+
+  if (!can("clinics", "read")) {
+    return <AccessDenied message="Access denied" />;
   }
 
   if (!clinic) {
@@ -283,38 +291,44 @@ export default function ClinicDetailPage() {
 
             <div className="flex flex-wrap gap-3">
               {editingExtra ? (
-                <>
-                  <button
-                    onClick={saveExtra}
-                    disabled={savingExtra}
-                    className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-medium shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-all flex items-center gap-2 disabled:opacity-60"
-                  >
-                    <Save size={18} />
-                    {savingExtra ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
-                  </button>
-                  <button
-                    onClick={() => {
-                      resetExtraDraft();
-                      setEditingExtra(false);
-                    }}
-                    className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all flex items-center gap-2"
-                  >
-                    <X size={18} /> ยกเลิก
-                  </button>
-                </>
+                can("clinics", "update") && (
+                  <>
+                    <button
+                      onClick={saveExtra}
+                      disabled={savingExtra}
+                      className="px-4 py-2 bg-emerald-600 text-white rounded-xl font-medium shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-all flex items-center gap-2 disabled:opacity-60"
+                    >
+                      <Save size={18} />
+                      {savingExtra ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
+                    </button>
+                    <button
+                      onClick={() => {
+                        resetExtraDraft();
+                        setEditingExtra(false);
+                      }}
+                      className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-medium hover:bg-slate-200 transition-all flex items-center gap-2"
+                    >
+                      <X size={18} /> ยกเลิก
+                    </button>
+                  </>
+                )
               ) : (
                 <>
-                  <button
-                    onClick={() => setEditingExtra(true)}
-                    className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-medium shadow-sm hover:bg-slate-50 transition-all flex items-center gap-2"
-                  >
-                    <Plus size={18} /> เพิ่มข้อมูลคลินิก
-                  </button>
-                  <Link href={`/sales/orders/new?clinicId=${clinic.id}`} target="_blank">
-                    <button className="px-4 py-2 bg-blue-600 text-white rounded-xl font-medium shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center gap-2">
-                      <Box size={18} /> + เปิดออเดอร์
+                  {can("clinics", "update") && (
+                    <button
+                      onClick={() => setEditingExtra(true)}
+                      className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl font-medium shadow-sm hover:bg-slate-50 transition-all flex items-center gap-2"
+                    >
+                      <Plus size={18} /> เพิ่มข้อมูลคลินิก
                     </button>
-                  </Link>
+                  )}
+                  {can("orders", "create") && (
+                    <Link href={`/sales/orders/new?clinicId=${clinic.id}`} target="_blank">
+                      <button className="px-4 py-2 bg-blue-600 text-white rounded-xl font-medium shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all flex items-center gap-2">
+                        <Box size={18} /> + เปิดออเดอร์
+                      </button>
+                    </Link>
+                  )}
                 </>
               )}
             </div>
@@ -497,7 +511,7 @@ export default function ClinicDetailPage() {
                 <div className="font-bold text-slate-700 flex items-center gap-2">
                   <Users size={18} /> ทีมแพทย์และผู้เชี่ยวชาญ
                 </div>
-                {editingExtra && (
+                {editingExtra && can("clinics", "update") && (
                   <button
                     onClick={addDoctor}
                     className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1"
@@ -593,7 +607,7 @@ export default function ClinicDetailPage() {
                 <div className="font-bold text-slate-700 flex items-center gap-2">
                   <ImageIcon size={18} /> แกลเลอรีคลินิก
                 </div>
-                {editingExtra && (
+                {editingExtra && can("clinics", "update") && (
                   <button
                     onClick={addImage}
                     className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors flex items-center gap-1"
@@ -653,71 +667,75 @@ export default function ClinicDetailPage() {
             </div>
 
             {/* Orders */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[500px]">
-              <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-                <div className="font-bold text-slate-700 flex items-center gap-2">
-                  <Box size={18} /> ประวัติการสั่งซื้อ ({orders.length})
+            {can("orders", "read") && (
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden min-h-[500px]">
+                <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                  <div className="font-bold text-slate-700 flex items-center gap-2">
+                    <Box size={18} /> ประวัติการสั่งซื้อ ({orders.length})
+                  </div>
+                  {can("orders", "create") && (
+                    <Link href={`/sales/orders/new?clinicId=${clinic.id}`} target='_blank' className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors">
+                      + สร้างออเดอร์
+                    </Link>
+                  )}
                 </div>
-                <Link href={`/sales/orders/new?clinicId=${clinic.id}`} target='_blank' className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 transition-colors">
-                  + สร้างออเดอร์
-                </Link>
-              </div>
 
-              <div className="p-0">
-                {orders.length > 0 ? (
-                  <div className="divide-y divide-slate-100">
-                    {orders.map((order) => (
-                      <div key={order.id} className="p-4 hover:bg-slate-50 transition-colors">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                          <div className="flex items-start gap-3">
-                            <div className={`mt-1 p-2 rounded-lg 
-                                                            ${order.status === 'delivered' ? 'bg-emerald-100 text-emerald-600' :
-                                order.status === 'cancelled' ? 'bg-red-100 text-red-600' :
-                                  'bg-blue-100 text-blue-600'
-                              }`}>
-                              <Box size={20} />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-slate-700">{order.orderNumber}</span>
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase
-                                                                    ${order.status === 'delivered' ? 'bg-emerald-100 text-emerald-700' :
-                                    order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                                      'bg-slate-100 text-slate-700'
-                                  }`}>
-                                  {order.status}
-                                </span>
+                <div className="p-0">
+                  {orders.length > 0 ? (
+                    <div className="divide-y divide-slate-100">
+                      {orders.map((order) => (
+                        <div key={order.id} className="p-4 hover:bg-slate-50 transition-colors">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="flex items-start gap-3">
+                              <div className={`mt-1 p-2 rounded-lg 
+                                                              ${order.status === 'delivered' ? 'bg-emerald-100 text-emerald-600' :
+                                  order.status === 'cancelled' ? 'bg-red-100 text-red-600' :
+                                    'bg-blue-100 text-blue-600'
+                                }`}>
+                                <Box size={20} />
                               </div>
-                              <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
-                                <Calendar size={12} /> {formatDate(order.createdAt)}
-                              </div>
-                              <div className="text-sm text-slate-500 mt-1">
-                                {order.items.length} รายการ: {order.items.map(i => i.productName).join(', ')}
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-slate-700">{order.orderNumber}</span>
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase
+                                                                      ${order.status === 'delivered' ? 'bg-emerald-100 text-emerald-700' :
+                                      order.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                                        'bg-slate-100 text-slate-700'
+                                    }`}>
+                                    {order.status}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                                  <Calendar size={12} /> {formatDate(order.createdAt)}
+                                </div>
+                                <div className="text-sm text-slate-500 mt-1">
+                                  {order.items.length} รายการ: {order.items.map(i => i.product_name ? `${i.product_name} - ${i.variant_name}` : i.variant_name).join(', ')}
+                                </div>
                               </div>
                             </div>
-                          </div>
 
-                          <div className="text-right">
-                            <p className="font-bold text-slate-800 text-lg">{thb(order.total)}</p>
-                            <div className={`text-xs font-medium inline-flex items-center gap-1
-                                                            ${order.paymentStatus === 'paid' ? 'text-emerald-600' : 'text-orange-500'}`}>
-                              <CreditCard size={12} />
-                              {order.paymentStatus === 'paid' ? 'ชำระแล้ว' : 'รอชำระเงิน'}
+                            <div className="text-right">
+                              <p className="font-bold text-slate-800 text-lg">{thb(order.total)}</p>
+                              <div className={`text-xs font-medium inline-flex items-center gap-1
+                                                              ${order.paymentStatus === 'paid' ? 'text-emerald-600' : 'text-orange-500'}`}>
+                                <CreditCard size={12} />
+                                {order.paymentStatus === 'paid' ? 'ชำระแล้ว' : 'รอชำระเงิน'}
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-12 text-center text-slate-400">
-                    <Box size={48} className="mx-auto mb-3 opacity-20" />
-                    <p>ยังไม่มีประวัติการสั่งซื้อ</p>
-                    <p className="text-xs text-slate-300 mt-1">(หากมีออเดอร์แล้ว แต่ไม่ขึ้น แสดงว่าต้องรอ Index หรือ clinicId ไม่ตรง)</p>
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-12 text-center text-slate-400">
+                      <Box size={48} className="mx-auto mb-3 opacity-20" />
+                      <p>ยังไม่มีประวัติการสั่งซื้อ</p>
+                      <p className="text-xs text-slate-300 mt-1">(หากมีออเดอร์แล้ว แต่ไม่ขึ้น แสดงว่าต้องรอ Index หรือ clinicId ไม่ตรง)</p>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>

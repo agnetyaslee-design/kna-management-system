@@ -8,29 +8,29 @@ import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
 import { usePermissions } from "@/lib/usePermissions";
 import { getTeamLabel } from "@/lib/teamService";
-import { isSuperAdmin } from "@/lib/permissions";
+import type { Feature } from "@/lib/acl";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { COL } from "@/lib/collections";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "📊 ภาพรวม", icon: "📊" },
-  { href: "/marketing", label: "🎯 การตลาด", icon: "🎯" },
-  { href: "/sales", label: "💰 การขาย", icon: "💰" },
-  { href: "/stock", label: "📦 สต็อก", icon: "📦" },
-  { href: "/orders", label: "📝 ออเดอร์", icon: "📝" },
-  { href: "/clinics", label: "🏥 คลินิก", icon: "🏥" },
-  { href: "/team", label: "👥 ทีมงาน", icon: "👥" },
-  { href: "/reports", label: "📈 รายงาน", icon: "📈" },
+const NAV_ITEMS: { href: string; label: string; icon: string; feature: Feature }[] = [
+  { href: "/dashboard", label: "📊 ภาพรวม", icon: "📊", feature: "dashboard" },
+  { href: "/marketing", label: "🎯 การตลาด", icon: "🎯", feature: "marketing" },
+  { href: "/sales", label: "💰 การขาย", icon: "💰", feature: "sales" },
+  { href: "/stock", label: "📦 สต็อก", icon: "📦", feature: "stock" },
+  { href: "/orders", label: "📝 ออเดอร์", icon: "📝", feature: "orders" },
+  { href: "/clinics", label: "🏥 คลินิก", icon: "🏥", feature: "clinics" },
+  { href: "/team", label: "👥 ทีมงาน", icon: "👥", feature: "team" },
+  { href: "/reports", label: "📈 รายงาน", icon: "📈", feature: "reports" },
 ];
 
 // Role labels mapping
 const getRoleLabel = (role?: string): string => {
   const roleLabels: Record<string, string> = {
-    admin: "Admin",
-    manager: "Manager",
-    staff: "Staff",
-    sales: "Sales",
     marketing: "Marketing",
+    sales: "Sales",
+    operations: "Operations",
+    management: "Management",
+    super_admin: "Super Admin",
   };
   return roleLabels[role?.toLowerCase() || ""] || role || "Staff";
 };
@@ -38,11 +38,11 @@ const getRoleLabel = (role?: string): string => {
 // Role icon mapping
 const getRoleIcon = (role?: string): string => {
   const roleIcons: Record<string, string> = {
-    admin: "👑",
-    manager: "💼",
-    staff: "👤",
-    sales: "💰",
     marketing: "🎯",
+    sales: "💰",
+    operations: "📦",
+    management: "👑",
+    super_admin: "🛡️",
   };
   return roleIcons[role?.toLowerCase() || ""] || "👤";
 };
@@ -51,16 +51,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { user: userProfile, team, loading: profileLoading } = usePermissions();
+  const { user: userProfile, team, role, can, loading: profileLoading } = usePermissions();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Check if user is super admin (bypass all restrictions)
-  const userIsSuperAdmin = isSuperAdmin(user?.email);
-
-  // Check if user is admin (can access admin pages)
-  const isAdmin = team === "operations" || team === "management" || userIsSuperAdmin;
+  const canManageUsers = can("team", "create") || can("team", "delete");
 
   // Close menu when clicking outside
   useEffect(() => {
@@ -141,15 +137,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     // Skip redirect for login and pending pages
     if (isLoginPage || isPendingPage || isDesignPage) return;
 
-    // Super admin bypass - always allowed
-    if (userIsSuperAdmin) return;
-
-    // If user has team, don't redirect
-    if (team) return;
+    // If user has role, don't redirect
+    if (role) return;
 
     // Only redirect if user is logged in but has no team
     // Add a delay to ensure Firestore data has time to load
-    if (user && !team) {
+    if (user && !role) {
       const timeout = setTimeout(() => {
         console.log("[AppLayout] User has no team, redirecting to pending-approval");
         router.replace('/pending-approval');
@@ -157,7 +150,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       return () => clearTimeout(timeout);
     }
-  }, [authLoading, profileLoading, user, team, router, isLoginPage, isPendingPage, isDesignPage, userIsSuperAdmin]);
+  }, [authLoading, profileLoading, user, role, router, isLoginPage, isPendingPage, isDesignPage]);
 
   // If on special pages, just render children
   if (isDesignPage || isPendingPage) {
@@ -177,7 +170,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   // If user has no team and is not super admin, show loading (waiting for redirect or data)
-  if (user && !team && !userIsSuperAdmin) {
+  if (user && !role) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50">
         <div className="text-center">
@@ -225,7 +218,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {/* Navigation Pills */}
             <nav className="hidden lg:flex items-center gap-1.5">
               <div className="flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/70 p-1 shadow-sm backdrop-blur">
-                {NAV_ITEMS.map((item) => {
+                {NAV_ITEMS.filter((item) => can(item.feature, "read")).map((item) => {
                   const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
                   return (
                     <Link
@@ -246,7 +239,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </div>
 
               {/* Admin Button - Separate */}
-              {isAdmin && (
+              {canManageUsers && (
                 <Link
                   href="/admin/users"
                   className={[
@@ -434,7 +427,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Mobile Nav */}
         <nav className="lg:hidden flex items-center gap-1 px-4 py-2 overflow-x-auto border-t border-slate-200/70 bg-white/80 backdrop-blur">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => can(item.feature, "read")).map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link

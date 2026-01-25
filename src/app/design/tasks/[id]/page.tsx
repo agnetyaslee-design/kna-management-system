@@ -24,7 +24,7 @@ export default function TaskDetailPage() {
     const params = useParams();
     const taskId = params.id as string;
     const { user, loading: authLoading } = useAuth();
-    const { hasPermission, loading: permLoading } = usePermissions();
+    const { can, loading: permLoading } = usePermissions();
 
     const [task, setTask] = useState<StudioTask | null>(null);
     const [comments, setComments] = useState<StudioComment[]>([]);
@@ -110,7 +110,7 @@ export default function TaskDetailPage() {
     };
 
     // Permission check
-    if (!permLoading && !hasPermission("marketing.view")) {
+    if (!permLoading && !can("marketing", "read")) {
         return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึง Creative Studio" />;
     }
 

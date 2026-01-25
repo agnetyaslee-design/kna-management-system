@@ -107,7 +107,7 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
 }
 
 export default function MarketingPage() {
-  const { hasPermission, loading: permLoading } = usePermissions();
+  const { can, loading: permLoading } = usePermissions();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [marketingStats, setMarketingStats] = useState<MarketingStats | null>(null);
@@ -190,7 +190,7 @@ export default function MarketingPage() {
   };
 
   // Permission check - ต้องมีสิทธิ์ marketing.view
-  if (!permLoading && !hasPermission("marketing.view")) {
+  if (!permLoading && !can("marketing", "read")) {
     return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึงหน้า Marketing" />;
   }
 
@@ -218,7 +218,7 @@ export default function MarketingPage() {
           </div>
 
           <div className="flex gap-3">
-            {campaigns.length === 0 && (
+            {campaigns.length === 0 && can("marketing", "create") && (
               <button
                 onClick={handleSeedData}
                 className="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl text-sm font-medium hover:bg-slate-200"
@@ -228,7 +228,7 @@ export default function MarketingPage() {
             )}
 
             {/* บอร์ดกราฟิก - เฉพาะ Marketing/Management ที่มีสิทธิ์แก้ไข */}
-            {hasPermission("marketing.edit") && (
+            {can("marketing", "update") && (
               <Link href="/design">
                 <button className="flex items-center gap-2 px-4 py-2 bg-white border border-purple-200 text-purple-700 rounded-xl text-sm font-medium shadow-sm hover:bg-purple-50 transition-all">
                   <Palette size={16} />
@@ -250,18 +250,20 @@ export default function MarketingPage() {
             </button>
 
             {/* ปุ่มสร้างแคมเปญ (ทำงานแล้ว) */}
-            <button
-              onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all hover:scale-[1.02]"
-            >
-              <Megaphone size={16} />
-              <span>สร้างแคมเปญ</span>
-            </button>
+            {can("marketing", "create") && (
+              <button
+                onClick={() => setShowModal(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all hover:scale-[1.02]"
+              >
+                <Megaphone size={16} />
+                <span>สร้างแคมเปญ</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Modal สร้างแคมเปญ */}
-        {showModal && (
+        {showModal && can("marketing", "create") && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
             <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 animate-in fade-in zoom-in duration-200">
               <div className="flex justify-between items-center mb-4">

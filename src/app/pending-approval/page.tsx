@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/useAuth";
 export default function PendingApprovalPage() {
     const router = useRouter();
     const { user, loading } = useAuth();
-    const [userTeam, setUserTeam] = useState<string | null>(null);
+    const [userRole, setUserRole] = useState<string | null>(null);
     const [checkingStatus, setCheckingStatus] = useState(true);
     const [isRedirecting, setIsRedirecting] = useState(false);
     const hasRedirected = useRef(false);
@@ -30,12 +30,12 @@ export default function PendingApprovalPage() {
             (snap) => {
                 if (snap.exists()) {
                     const data = snap.data();
-                    const team = data.team || null;
-                    console.log("[PendingApproval] User data updated, team:", team);
-                    setUserTeam(team);
+                    const role = typeof data.role === "string" ? data.role : null;
+                    console.log("[PendingApproval] User data updated, role:", role);
+                    setUserRole(role);
                 } else {
                     console.log("[PendingApproval] User document not found");
-                    setUserTeam(null);
+                    setUserRole(null);
                 }
                 setCheckingStatus(false);
             },
@@ -60,9 +60,9 @@ export default function PendingApprovalPage() {
         }
 
         // Redirect to dashboard if user has team
-        if (userTeam && !hasRedirected.current) {
+        if (userRole && !hasRedirected.current) {
             hasRedirected.current = true;
-            console.log("[PendingApproval] User approved! Team:", userTeam);
+            console.log("[PendingApproval] User approved! Role:", userRole);
             setIsRedirecting(true);
 
             // Small delay to show success animation
@@ -70,7 +70,7 @@ export default function PendingApprovalPage() {
                 window.location.href = "/dashboard"; // Force full page reload
             }, 1500);
         }
-    }, [loading, checkingStatus, user, userTeam, router]);
+    }, [loading, checkingStatus, user, userRole, router]);
 
     const handleSignOut = async () => {
         await signOut(auth);

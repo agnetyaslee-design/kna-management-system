@@ -8,6 +8,8 @@ import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
 import { useAuth } from "@/lib/useAuth";
+import { usePermissions } from "@/lib/usePermissions";
+import { AccessDenied } from "@/components/AccessDenied";
 import {
   getOrderStatusColor,
   getOrderStatusLabel,
@@ -39,6 +41,7 @@ function fmtDate(ts: any) {
 export default function OrderDetailPage() {
   const params = useParams();
   const { user, loading } = useAuth();
+  const { can, loading: permLoading } = usePermissions();
   const id = params?.id as string;
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -46,7 +49,7 @@ export default function OrderDetailPage() {
   const [loadingOrder, setLoadingOrder] = useState(true);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || !can("orders", "read")) return;
     const unsub = onSnapshot(doc(db, COL.orders, id), (snap) => {
       if (snap.exists()) {
         setOrder({ id: snap.id, ...snap.data() } as Order);
@@ -56,7 +59,7 @@ export default function OrderDetailPage() {
       setLoadingOrder(false);
     });
     return () => unsub();
-  }, [id]);
+  }, [id, can]);
 
   useEffect(() => {
     if (!order?.clinicId) {
@@ -73,12 +76,16 @@ export default function OrderDetailPage() {
   const discount = useMemo(() => order?.discount || 0, [order]);
   const total = useMemo(() => order?.total || 0, [order]);
 
-  if (loading || loadingOrder || !user) {
+  if (loading || permLoading || loadingOrder || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-sm text-slate-600">กำลังโหลด...</div>
       </div>
     );
+  }
+
+  if (!can("orders", "read")) {
+    return <AccessDenied message="Access denied" />;
   }
 
   if (!order) {
@@ -140,10 +147,12 @@ export default function OrderDetailPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {order.items.map((item, idx) => (
-                      <tr key={`${item.productId}-${idx}`}>
+                      <tr key={`${item.variant_id}-${idx}`}>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-slate-800">{item.productName}</div>
-                          <div className="text-xs text-slate-400">{item.productId}</div>
+                          <div className="font-medium text-slate-800">
+                            {item.product_name ? `${item.product_name} - ${item.variant_name}` : item.variant_name}
+                          </div>
+                          <div className="text-xs text-slate-400">{item.variant_id}</div>
                         </td>
                         <td className="px-4 py-3 text-right">{num(item.quantity)}</td>
                         <td className="px-4 py-3 text-right">{thb(item.unitPrice)}</td>

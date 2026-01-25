@@ -1,4 +1,4 @@
-import type { User } from "firebase/auth";
+﻿import type { User } from "firebase/auth";
 import {
   addDoc,
   collection,
@@ -11,14 +11,20 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
-import { stockCurrentDocId } from "@/lib/stockService";
+import {
+  consumeLotsFIFOInTransaction,
+  getLotRefsForFifo,
+  variantStockDocId,
+} from "@/lib/stockService";
 
 export type OrderStatus = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled";
 export type PaymentStatus = "unpaid" | "partial" | "paid";
 
 export type OrderItem = {
-  productId: string;
-  productName: string;
+  variant_id: string;
+  variant_name: string;
+  product_id?: string;
+  product_name?: string;
   quantity: number;
   unitPrice: number;
   total: number;
@@ -85,61 +91,59 @@ function generateOrderNumber(): string {
 }
 
 export async function createOrder(input: CreateOrderInput) {
-  if (!input.clinicId) throw new Error("กรุณาเลือกคลินิก");
-  if (!input.items?.length) throw new Error("กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ");
-  if (!input.warehouseId) throw new Error("กรุณาเลือกคลัง");
+  if (!input.clinicId) throw new Error("Clinic is required");
+  if (!input.items?.length) throw new Error("At least 1 item is required");
+  if (!input.warehouseId) throw new Error("Warehouse is required");
 
   const subtotal = input.items.reduce((sum, item) => sum + item.total, 0);
   const discount = input.discount || 0;
   const total = subtotal - discount;
 
   const orderNumber = generateOrderNumber();
-
-  // Use transaction to create order and update stock
   const orderRef = doc(collection(db, COL.orders));
 
+  const lotRefsByVariant: Record<string, Awaited<ReturnType<typeof getLotRefsForFifo>>> = {};
+  for (const item of input.items) {
+    if (!item.variant_id) throw new Error("Variant is required");
+    lotRefsByVariant[item.variant_id] = await getLotRefsForFifo(item.variant_id, input.warehouseId);
+  }
+
   await runTransaction(db, async (tx) => {
-    // Check stock availability for all items
     for (const item of input.items) {
-      const stockId = stockCurrentDocId(input.warehouseId, item.productId);
-      const stockRef = doc(db, COL.stockCurrent, stockId);
-      const stockSnap = await tx.get(stockRef);
-      const currentQty = stockSnap.exists() ? Number(stockSnap.data().quantity ?? 0) : 0;
-
-      if (currentQty < item.quantity) {
-        throw new Error(`สต็อก "${item.productName}" ไม่พอ (มี ${currentQty} ต้องการ ${item.quantity})`);
-      }
-    }
-
-    // Deduct stock for each item
-    for (const item of input.items) {
-      const stockId = stockCurrentDocId(input.warehouseId, item.productId);
-      const stockRef = doc(db, COL.stockCurrent, stockId);
-
-      tx.update(stockRef, {
-        quantity: increment(-item.quantity),
-        updatedAt: serverTimestamp(),
-      });
-
-      // Create stock movement record
-      const movementRef = doc(collection(db, COL.stockMovements));
-      tx.set(movementRef, {
-        productId: item.productId,
-        warehouseId: input.warehouseId,
-        type: "OUT",
+      const lotRefs = lotRefsByVariant[item.variant_id] || [];
+      await consumeLotsFIFOInTransaction(tx, lotRefs, {
+        variant_id: item.variant_id,
+        warehouse_id: input.warehouseId,
         quantity: item.quantity,
         reference: orderNumber,
-        note: `ออเดอร์ ${orderNumber} - ${input.clinicName}`,
-        createdAt: serverTimestamp(),
-        createdBy: {
-          uid: input.user.uid,
-          displayName: input.user.displayName ?? null,
-          email: input.user.email ?? null,
-        },
+        note: `ORDER ${orderNumber} - ${input.clinicName}`,
+        user: input.user,
+        type: "OUT",
       });
+
+      const variantStockRef = doc(db, COL.variantStock, variantStockDocId(input.warehouseId, item.variant_id));
+      tx.set(
+        variantStockRef,
+        {
+          variant_id: item.variant_id,
+          warehouse_id: input.warehouseId,
+          quantity: increment(-item.quantity),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      const variantRef = doc(db, COL.variants, item.variant_id);
+      tx.set(
+        variantRef,
+        {
+          stock_total: increment(-item.quantity),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
     }
 
-    // Create order
     tx.set(orderRef, {
       orderNumber,
       clinicId: input.clinicId,
@@ -156,7 +160,6 @@ export async function createOrder(input: CreateOrderInput) {
       warehouseId: input.warehouseId,
       shippingAddress: input.shippingAddress || "",
       notes: input.notes || "",
-      // Marketing tracking
       campaignId: input.campaignId || null,
       campaignName: input.campaignName || null,
       leadId: input.leadId || null,
@@ -170,7 +173,6 @@ export async function createOrder(input: CreateOrderInput) {
       },
     });
 
-    // Update campaign stats if order came from marketing
     if (input.campaignId) {
       const campaignRef = doc(db, COL.marketingCampaigns, input.campaignId);
       tx.update(campaignRef, {
@@ -180,7 +182,6 @@ export async function createOrder(input: CreateOrderInput) {
       });
     }
 
-    // Update clinic stats
     const clinicRef = doc(db, COL.clinics, input.clinicId);
     tx.update(clinicRef, {
       totalOrders: increment(1),
@@ -222,12 +223,12 @@ export async function updatePaymentStatus(orderId: string, paymentStatus: Paymen
 
 export function getOrderStatusLabel(status: OrderStatus): string {
   const labels: Record<OrderStatus, string> = {
-    pending: "รอยืนยัน",
-    confirmed: "ยืนยันแล้ว",
-    processing: "กำลังจัดเตรียม",
-    shipped: "จัดส่งแล้ว",
-    delivered: "ส่งถึงแล้ว",
-    cancelled: "ยกเลิก",
+    pending: "Pending",
+    confirmed: "Confirmed",
+    processing: "Processing",
+    shipped: "Shipped",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
   };
   return labels[status] || status;
 }
@@ -246,9 +247,9 @@ export function getOrderStatusColor(status: OrderStatus): string {
 
 export function getPaymentStatusLabel(status: PaymentStatus): string {
   const labels: Record<PaymentStatus, string> = {
-    unpaid: "ยังไม่ชำระ",
-    partial: "ชำระบางส่วน",
-    paid: "ชำระแล้ว",
+    unpaid: "Unpaid",
+    partial: "Partial",
+    paid: "Paid",
   };
   return labels[status] || status;
 }
@@ -261,7 +262,3 @@ export function getPaymentStatusColor(status: PaymentStatus): string {
   };
   return colors[status] || "bg-gray-100 text-gray-800";
 }
-
-
-
-

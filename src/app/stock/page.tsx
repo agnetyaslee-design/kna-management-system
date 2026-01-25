@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -11,8 +11,10 @@ import { AppLayout } from "@/components/AppLayout";
 import { AccessDenied } from "@/components/AccessDenied";
 import {
   type Product,
-  type StockCurrent,
+  type Variant,
+  type VariantStock,
   type Warehouse,
+  type Lot,
 } from "@/lib/stockService";
 import {
   Package,
@@ -35,7 +37,6 @@ function num(n: number) {
   return new Intl.NumberFormat("th-TH").format(n || 0);
 }
 
-// Navigation Card Component
 function NavCard({ href, icon: Icon, title, description, value, color, trend }: {
   href: string;
   icon: any;
@@ -43,7 +44,7 @@ function NavCard({ href, icon: Icon, title, description, value, color, trend }: 
   description: string;
   value?: string | number;
   color: string;
-  trend?: 'up' | 'down' | null;
+  trend?: "up" | "down" | null;
 }) {
   return (
     <Link href={href}>
@@ -56,9 +57,9 @@ function NavCard({ href, icon: Icon, title, description, value, color, trend }: 
             <div className="text-right">
               <div className="text-2xl font-bold text-slate-800">{value}</div>
               {trend && (
-                <div className={`flex items-center justify-end gap-1 text-xs ${trend === 'up' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                  {trend === 'up' ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                  <span>{trend === 'up' ? '+5%' : '-3%'}</span>
+                <div className={`flex items-center justify-end gap-1 text-xs ${trend === "up" ? "text-emerald-600" : "text-rose-600"}`}>
+                  {trend === "up" ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                  <span>{trend === "up" ? "+5%" : "-3%"}</span>
                 </div>
               )}
             </div>
@@ -74,7 +75,6 @@ function NavCard({ href, icon: Icon, title, description, value, color, trend }: 
   );
 }
 
-// KPI Card Component
 function KPICard({ title, value, icon: Icon, color, subtitle }: any) {
   return (
     <div className="rounded-2xl border bg-white p-5 shadow-sm">
@@ -85,7 +85,7 @@ function KPICard({ title, value, icon: Icon, color, subtitle }: any) {
       </div>
       <div className="mt-3">
         <div className="text-sm text-slate-500">{title}</div>
-        <div className={`mt-1 text-2xl font-bold text-${color === 'emerald' ? 'emerald-600' : 'slate-800'}`}>{value}</div>
+        <div className={`mt-1 text-2xl font-bold text-${color === "emerald" ? "emerald-600" : "slate-800"}`}>{value}</div>
         {subtitle && <div className="text-xs text-slate-400 mt-1">{subtitle}</div>}
       </div>
     </div>
@@ -94,17 +94,24 @@ function KPICard({ title, value, icon: Icon, color, subtitle }: any) {
 
 export default function StockDashboard() {
   const { user, loading } = useAuth();
-  const { hasPermission, loading: permLoading } = usePermissions();
+  const { can, loading: permLoading } = usePermissions();
   const [products, setProducts] = useState<Product[]>([]);
+  const [variants, setVariants] = useState<Variant[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
-  const [stockCurrent, setStockCurrent] = useState<StockCurrent[]>([]);
+  const [variantStock, setVariantStock] = useState<VariantStock[]>([]);
+  const [lots, setLots] = useState<Lot[]>([]);
 
   useEffect(() => {
     if (!user) return;
 
     const unsubProducts = onSnapshot(
-      query(collection(db, COL.products), orderBy("name")),
+      query(collection(db, COL.products), orderBy("product_name")),
       (snap) => setProducts(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Product)))
+    );
+
+    const unsubVariants = onSnapshot(
+      query(collection(db, COL.variants), orderBy("variant_name")),
+      (snap) => setVariants(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Variant)))
     );
 
     const unsubWarehouses = onSnapshot(
@@ -113,123 +120,137 @@ export default function StockDashboard() {
     );
 
     const unsubStock = onSnapshot(
-      collection(db, COL.stockCurrent),
-      (snap) => setStockCurrent(snap.docs.map((d) => ({ id: d.id, ...d.data() } as StockCurrent)))
+      collection(db, COL.variantStock),
+      (snap) => setVariantStock(snap.docs.map((d) => ({ id: d.id, ...d.data() } as VariantStock)))
+    );
+
+    const unsubLots = onSnapshot(
+      query(collection(db, COL.lots), orderBy("expire_date")),
+      (snap) => setLots(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Lot)))
     );
 
     return () => {
       unsubProducts();
+      unsubVariants();
       unsubWarehouses();
       unsubStock();
+      unsubLots();
     };
   }, [user]);
 
+  const productById = useMemo(() => {
+    const m: Record<string, Product> = {};
+    for (const p of products) m[p.product_id] = p;
+    return m;
+  }, [products]);
+
   const stats = useMemo(() => {
-    const stockByProduct: Record<string, number> = {};
-    for (const s of stockCurrent) {
-      if (s.productId) {
-        stockByProduct[s.productId] = (stockByProduct[s.productId] ?? 0) + (s.quantity || 0);
-      }
+    const stockByVariant: Record<string, number> = {};
+    for (const s of variantStock) {
+      stockByVariant[s.variant_id] = (stockByVariant[s.variant_id] ?? 0) + (s.quantity || 0);
     }
 
     let totalValue = 0;
-    let lowStockCount = 0;
+    for (const lot of lots) {
+      totalValue += (lot.quantity || 0) * (lot.cost_price || 0);
+    }
 
-    for (const p of products) {
-      const qty = stockByProduct[p.id] ?? stockByProduct[p.code] ?? 0;
-      totalValue += qty * (p.costPrice || 0);
-      if ((p.minStock ?? 0) > 0 && qty <= (p.minStock ?? 0)) {
-        lowStockCount++;
-      }
+    let lowStockCount = 0;
+    for (const v of variants) {
+      const qty = stockByVariant[v.variant_id] ?? 0;
+      if ((v.reorder_point ?? 0) > 0 && qty <= (v.reorder_point ?? 0)) lowStockCount++;
     }
 
     return {
-      totalProducts: products.length,
+      totalVariants: variants.length,
       totalWarehouses: warehouses.length,
       totalValue,
       lowStockCount,
+      stockByVariant,
     };
-  }, [products, warehouses, stockCurrent]);
+  }, [variants, warehouses, variantStock, lots]);
 
-  // Permission check - ต้องมีสิทธิ์ stock.view
-  if (!permLoading && !hasPermission("stock.view")) {
-    return <AccessDenied message="คุณไม่มีสิทธิ์เข้าถึงหน้า Stock" />;
+  if (!permLoading && !can("stock", "read")) {
+    return <AccessDenied message="Access denied" />;
   }
 
   if (loading || !user || permLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="text-sm text-slate-600">กำลังโหลด...</div>
+        <div className="text-sm text-slate-600">Loading...</div>
       </div>
     );
   }
 
+  const topVariants = [...variants]
+    .map((v) => ({
+      variant: v,
+      qty: stats.stockByVariant[v.variant_id] || 0,
+    }))
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 10);
+
   return (
     <AppLayout>
       <div className="space-y-6 pb-10">
-        {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            📦 ระบบจัดการสต็อก
-          </h1>
-          <p className="text-slate-500 mt-1">จัดการสินค้า คลังสินค้า และการเคลื่อนไหวของสต็อก</p>
+          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">📦 Stock Management</h1>
+          <p className="text-slate-500 mt-1">Variant-level inventory with lot control</p>
         </div>
 
-        {/* KPI Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <KPICard
-            title="สินค้าทั้งหมด"
-            value={num(stats.totalProducts)}
+            title="Total Variants"
+            value={num(stats.totalVariants)}
             icon={Package}
             color="blue"
-            subtitle="รายการ"
+            subtitle="SKUs"
           />
           <KPICard
-            title="มูลค่าสต็อกรวม"
+            title="Total Stock Value"
             value={thb(stats.totalValue)}
             icon={TrendingUp}
             color="emerald"
           />
           <KPICard
-            title="คลังสินค้า"
+            title="Warehouses"
             value={num(stats.totalWarehouses)}
             icon={WarehouseIcon}
             color="purple"
-            subtitle="แห่ง"
+            subtitle="locations"
           />
           <KPICard
-            title="สต็อกต่ำ"
+            title="Low Stock"
             value={num(stats.lowStockCount)}
             icon={AlertTriangle}
             color={stats.lowStockCount > 0 ? "rose" : "slate"}
-            subtitle="รายการ"
+            subtitle="variants"
           />
         </div>
 
-        {/* Navigation Cards */}
         <div>
-          <h2 className="text-lg font-bold text-slate-800 mb-4">🔧 จัดการข้อมูล</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-4">Manage</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <NavCard
               href="/stock/products"
               icon={Package}
-              title="จัดการสินค้า"
-              description="เพิ่ม แก้ไข ลบ และค้นหาสินค้า"
-              value={stats.totalProducts}
+              title="Products & Variants"
+              description="Create products and variants, receive stock"
+              value={stats.totalVariants}
               color="blue"
             />
             <NavCard
               href="/stock/categories"
               icon={Tag}
-              title="หมวดหมู่สินค้า"
-              description="จัดกลุ่มสินค้าตามประเภท"
+              title="Categories"
+              description="Group products by category"
               color="indigo"
             />
             <NavCard
               href="/stock/warehouses"
               icon={WarehouseIcon}
-              title="จัดการคลังสินค้า"
-              description="ดูและจัดการคลังทั้งหมด"
+              title="Warehouses"
+              description="View stock by warehouse"
               value={stats.totalWarehouses}
               color="purple"
             />
@@ -237,27 +258,27 @@ export default function StockDashboard() {
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-slate-800 mb-4">📋 การดำเนินงาน</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-4">Operations</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <NavCard
               href="/stock/movements"
               icon={History}
-              title="ประวัติการเคลื่อนไหว"
-              description="ดูรับเข้า เบิกออก ปรับสต็อก"
+              title="Movements"
+              description="IN / OUT / ADJUST logs"
               color="amber"
             />
             <NavCard
               href="/stock/transfer"
               icon={ArrowLeftRight}
-              title="โอนสต็อกระหว่างคลัง"
-              description="ย้ายสินค้าจากคลัง A ไป B"
+              title="Transfer"
+              description="Move stock between warehouses"
               color="cyan"
             />
             <NavCard
               href="/stock/alerts"
               icon={AlertTriangle}
-              title="แจ้งเตือนสต็อกต่ำ"
-              description="รายการที่ต้องสั่งซื้อเพิ่ม"
+              title="Alerts"
+              description="Low stock and expiry alerts"
               value={stats.lowStockCount > 0 ? stats.lowStockCount : undefined}
               color="rose"
             />
@@ -265,48 +286,41 @@ export default function StockDashboard() {
         </div>
 
         <div>
-          <h2 className="text-lg font-bold text-slate-800 mb-4">📊 รายงาน</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-4">Reports</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <NavCard
               href="/stock/reports"
               icon={BarChart3}
-              title="รายงานสต็อก"
-              description="วิเคราะห์มูลค่า แนวโน้ม และสรุปข้อมูล"
+              title="Stock Report"
+              description="Value, movement, and warehouse summary"
               color="emerald"
             />
           </div>
         </div>
 
-        {/* Quick Stats Table */}
         <div className="rounded-2xl border bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-800 mb-4">สต็อกล่าสุด (Top 10)</h2>
+          <h2 className="text-lg font-bold text-slate-800 mb-4">Top 10 Variants by Stock</h2>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="text-left text-xs text-slate-500 border-b">
                 <tr>
-                  <th className="py-3">รหัส</th>
-                  <th>สินค้า</th>
-                  <th>หมวดหมู่</th>
-                  <th className="text-right">คงเหลือ</th>
-                  <th className="text-right">มูลค่า</th>
+                  <th className="py-3">Product</th>
+                  <th>Variant</th>
+                  <th>Spec</th>
+                  <th className="text-right">Stock</th>
                 </tr>
               </thead>
               <tbody>
-                {products.slice(0, 10).map((p) => {
-                  const qty = stockCurrent.filter(s => s.productId === p.id || s.productId === p.code)
-                    .reduce((sum, s) => sum + (s.quantity || 0), 0);
-                  const value = qty * (p.costPrice || 0);
-                  const isLow = (p.minStock ?? 0) > 0 && qty <= (p.minStock ?? 0);
-
+                {topVariants.map(({ variant, qty }) => {
+                  const product = productById[variant.product_id];
                   return (
-                    <tr key={p.id} className={`border-b ${isLow ? "bg-rose-50" : ""}`}>
-                      <td className="py-3 font-mono text-xs">{p.code}</td>
-                      <td className="font-medium">{p.name}</td>
-                      <td className="text-slate-500">{p.category || "-"}</td>
-                      <td className={`text-right font-semibold ${isLow ? "text-rose-600" : ""}`}>
-                        {num(qty)} {p.unit}
+                    <tr key={variant.variant_id} className="border-b">
+                      <td className="py-3 font-medium">{product?.product_name || ""}</td>
+                      <td>{variant.variant_name}</td>
+                      <td className="text-slate-500">{variant.spec || "-"}</td>
+                      <td className="text-right font-semibold">
+                        {num(qty)} {variant.unit}
                       </td>
-                      <td className="text-right">{thb(value)}</td>
                     </tr>
                   );
                 })}
@@ -314,11 +328,11 @@ export default function StockDashboard() {
             </table>
           </div>
 
-          {products.length > 10 && (
+          {variants.length > 10 && (
             <div className="mt-4 text-center">
               <Link href="/stock/products">
                 <button className="text-blue-600 text-sm font-medium hover:underline">
-                  ดูสินค้าทั้งหมด ({products.length} รายการ) →
+                  View all variants ({variants.length}) →
                 </button>
               </Link>
             </div>

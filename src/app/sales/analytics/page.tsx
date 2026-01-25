@@ -99,13 +99,17 @@ export default function AnalyticsPage() {
         });
         const topClinics = Object.values(clinicStats).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
 
-        // Top Products
+        // Top Variants
         const productStats: Record<string, { name: string; qty: number; revenue: number }> = {};
         orders.forEach(o => {
             o.items.forEach(item => {
-                if (!productStats[item.productId]) productStats[item.productId] = { name: item.productName, qty: 0, revenue: 0 };
-                productStats[item.productId].qty += item.quantity;
-                productStats[item.productId].revenue += item.total;
+                const key = item.variant_id || item.product_id || "unknown";
+                const display = item.product_name
+                    ? `${item.product_name} - ${item.variant_name}`
+                    : item.variant_name || item.product_name || key;
+                if (!productStats[key]) productStats[key] = { name: display, qty: 0, revenue: 0 };
+                productStats[key].qty += item.quantity;
+                productStats[key].revenue += item.total;
             });
         });
         const topProducts = Object.values(productStats).sort((a, b) => b.revenue - a.revenue).slice(0, 5);

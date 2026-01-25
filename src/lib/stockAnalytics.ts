@@ -1,46 +1,35 @@
-import type { Product, StockCurrent, StockMovement } from "@/lib/stockService";
+﻿import type { Variant, VariantStock, StockMovement } from "@/lib/stockService";
 
-export function sumStockByProduct(stockCurrent: StockCurrent[]) {
+export function sumStockByVariant(variantStock: VariantStock[]) {
   const totals: Record<string, number> = {};
-  for (const row of stockCurrent) {
-    if (!row.productId) continue;
+  for (const row of variantStock) {
+    if (!row.variant_id) continue;
     const qty = Number(row.quantity ?? 0);
-    totals[row.productId] = (totals[row.productId] ?? 0) + (Number.isFinite(qty) ? qty : 0);
+    totals[row.variant_id] = (totals[row.variant_id] ?? 0) + (Number.isFinite(qty) ? qty : 0);
   }
   return totals;
 }
 
-export function computeLowStock(products: Product[], stockByProduct: Record<string, number>) {
-  return products
-    .map((p) => {
-      const qty = stockByProduct[p.id] ?? stockByProduct[p.code] ?? 0;
-      return { product: p, quantity: qty };
+export function computeLowStock(variants: Variant[], stockByVariant: Record<string, number>) {
+  return variants
+    .map((v) => {
+      const qty = stockByVariant[v.variant_id] ?? 0;
+      return { variant: v, quantity: qty };
     })
-    .filter(({ product, quantity }) => Number(product.minStock ?? 0) > 0 && Number(quantity) <= Number(product.minStock ?? 0))
+    .filter(({ variant, quantity }) => Number(variant.reorder_point ?? 0) > 0 && Number(quantity) <= Number(variant.reorder_point ?? 0))
     .sort((a, b) => a.quantity - b.quantity);
 }
 
-export function computeTotalValue(products: Product[], stockByProduct: Record<string, number>) {
-  let total = 0;
-  for (const p of products) {
-    const qty = stockByProduct[p.id] ?? stockByProduct[p.code] ?? 0;
-    const cost = Number(p.costPrice ?? 0);
-    if (!Number.isFinite(cost)) continue;
-    total += Number(qty) * cost;
-  }
-  return total;
-}
-
-export function computeTopOutProducts(movements: StockMovement[], topN = 10) {
+export function computeTopOutVariants(movements: StockMovement[], topN = 10) {
   const totals: Record<string, number> = {};
   for (const m of movements) {
     if (m.type !== "OUT") continue;
-    const qty = Number(m.quantity ?? 0);
+    const qty = Number(m.qty ?? 0);
     if (!Number.isFinite(qty)) continue;
-    totals[m.productId] = (totals[m.productId] ?? 0) + qty;
+    totals[m.variant_id] = (totals[m.variant_id] ?? 0) + qty;
   }
   return Object.entries(totals)
-    .map(([productId, quantity]) => ({ productId, quantity }))
+    .map(([variantId, quantity]) => ({ variantId, quantity }))
     .sort((a, b) => b.quantity - a.quantity)
     .slice(0, topN);
 }
@@ -51,7 +40,7 @@ export function computeTopRequesters(movements: StockMovement[], topN = 10) {
     if (m.type !== "OUT") continue;
     const uid = m.createdBy?.uid;
     if (!uid) continue;
-    const qty = Number(m.quantity ?? 0);
+    const qty = Number(m.qty ?? 0);
     if (!Number.isFinite(qty)) continue;
 
     const name = (m.createdBy?.displayName || m.createdBy?.email || uid).toString();
@@ -66,5 +55,3 @@ export function computeTopRequesters(movements: StockMovement[], topN = 10) {
     .sort((a, b) => b.quantity - a.quantity)
     .slice(0, topN);
 }
-
-

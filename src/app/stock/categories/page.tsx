@@ -5,8 +5,10 @@ import Link from "next/link";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
+import { usePermissions } from "@/lib/usePermissions";
 import { COL } from "@/lib/collections";
 import { AppLayout } from "@/components/AppLayout";
+import { AccessDenied } from "@/components/AccessDenied";
 import {
     addCategory,
     updateCategory,
@@ -30,6 +32,7 @@ const COLORS = [
 
 export default function CategoriesPage() {
     const { user, loading } = useAuth();
+    const { can, loading: permLoading } = usePermissions();
     const [categories, setCategories] = useState<Category[]>([]);
     const [showModal, setShowModal] = useState(false);
     const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -37,7 +40,7 @@ export default function CategoriesPage() {
     const [form, setForm] = useState({ name: "", description: "", color: "#3b82f6" });
 
     useEffect(() => {
-        if (!user) return;
+        if (!user || !can("stock", "read")) return;
 
         const unsub = onSnapshot(
             query(collection(db, COL.categories), orderBy("name")),
@@ -45,7 +48,7 @@ export default function CategoriesPage() {
         );
 
         return () => unsub();
-    }, [user]);
+    }, [user, can]);
 
     const openAddModal = () => {
         setEditingCategory(null);
@@ -92,12 +95,16 @@ export default function CategoriesPage() {
         }
     };
 
-    if (loading || !user) {
+    if (loading || permLoading || !user) {
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <div className="text-sm text-slate-600">กำลังโหลด...</div>
             </div>
         );
+    }
+
+    if (!can("stock", "read")) {
+        return <AccessDenied message="Access denied" />;
     }
 
     return (
@@ -119,12 +126,14 @@ export default function CategoriesPage() {
                         </div>
                     </div>
 
-                    <button
-                        onClick={openAddModal}
-                        className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium shadow-lg shadow-indigo-200 hover:bg-indigo-700"
-                    >
-                        <Plus size={18} /> เพิ่มหมวดหมู่
-                    </button>
+                    {can("stock", "create") && (
+                        <button
+                            onClick={openAddModal}
+                            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium shadow-lg shadow-indigo-200 hover:bg-indigo-700"
+                        >
+                            <Plus size={18} /> เพิ่มหมวดหมู่
+                        </button>
+                    )}
                 </div>
 
                 {/* Notice */}
@@ -151,20 +160,26 @@ export default function CategoriesPage() {
                                 >
                                     <Tag className="text-white" size={24} />
                                 </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <button
-                                        onClick={() => openEditModal(cat)}
-                                        className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200"
-                                    >
-                                        <Edit size={14} />
-                                    </button>
-                                    <button
-                                        onClick={() => handleDelete(cat)}
-                                        className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100"
-                                    >
-                                        <Trash2 size={14} />
-                                    </button>
-                                </div>
+                                {(can("stock", "update") || can("stock", "delete")) && (
+                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        {can("stock", "update") && (
+                                            <button
+                                                onClick={() => openEditModal(cat)}
+                                                className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200"
+                                            >
+                                                <Edit size={14} />
+                                            </button>
+                                        )}
+                                        {can("stock", "delete") && (
+                                            <button
+                                                onClick={() => handleDelete(cat)}
+                                                className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             <h3 className="font-bold text-slate-800 mt-4">{cat.name}</h3>
@@ -184,7 +199,7 @@ export default function CategoriesPage() {
                 )}
 
                 {/* Modal */}
-                {showModal && (
+                {showModal && can("stock", "create") && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
                         <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6">
                             <div className="flex justify-between items-center mb-4">
