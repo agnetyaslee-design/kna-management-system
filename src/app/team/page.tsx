@@ -276,15 +276,13 @@ export default function TeamPage() {
                 {member.isActive ? "✓ Active" : "Inactive"}
               </span>
               {/* แสดงปุ่มปิดใช้งานเฉพาะ Operations เท่านั้น */}
-              {can("team", "update") ? (
+              {can("team", "update") && (
                 <button
                   onClick={() => toggleActive(member)}
                   className="text-xs text-slate-500 hover:text-slate-700"
                 >
                   {member.isActive ? "ปิดใช้งาน" : "เปิดใช้งาน"}
                 </button>
-              ) : (
-                <span className="text-xs text-slate-400">ไม่มีสิทธิ์</span>
               )}
             </div>
           </div>
@@ -300,4 +298,5 @@ export default function TeamPage() {
     </AppLayout>
   );
 }
+
 

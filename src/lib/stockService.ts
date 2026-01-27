@@ -371,33 +371,44 @@ export async function consumeLotsFIFOInTransaction(
 ) {
   let remaining = Number(input.quantity);
 
+  const lotSnapshots: Array<{ ref: DocumentReference; id: string; data: Lot }> = [];
   for (const lotInfo of lotRefs) {
-    if (remaining <= 0) break;
     const lotSnap = await tx.get(lotInfo);
     if (!lotSnap.exists()) continue;
-    const lotData = lotSnap.data() as Lot;
-    const lotQty = Number(lotData.quantity || 0);
+    lotSnapshots.push({ ref: lotInfo, id: lotSnap.id, data: lotSnap.data() as Lot });
+  }
+
+  const operations: Array<{ ref: DocumentReference; lotId: string; take: number; nextQty: number }> = [];
+  for (const lotInfo of lotSnapshots) {
+    if (remaining <= 0) break;
+    const lotQty = Number(lotInfo.data.quantity || 0);
     if (lotQty <= 0) continue;
 
     const take = Math.min(lotQty, remaining);
     const nextQty = lotQty - take;
+    operations.push({ ref: lotInfo.ref, lotId: lotInfo.id, take, nextQty });
+    remaining -= take;
+  }
 
-    tx.update(lotInfo.ref, {
-      quantity: nextQty,
+  if (remaining > 0) {
+    throw new Error("Insufficient stock in lots");
+  }
+
+  for (const op of operations) {
+    tx.update(op.ref, {
+      quantity: op.nextQty,
       updatedAt: serverTimestamp(),
     });
 
     const movementRef = doc(collection(db, COL.stockMovements));
-    tx.set(movementRef, {
+    const movementData: Record<string, any> = {
       variant_id: input.variant_id,
-      lot_id: lotSnap.id,
+      lot_id: op.lotId,
       type: input.type || "OUT",
-      qty: take,
+      qty: op.take,
       reference: input.reference || "",
       note: input.note || "",
       warehouse_id: input.warehouse_id,
-      from_warehouse_id: input.type === "TRANSFER" ? input.warehouse_id : undefined,
-      to_warehouse_id: input.type === "TRANSFER" ? input.to_warehouse_id || "" : undefined,
       user_id: input.user.uid,
       timestamp: serverTimestamp(),
       createdAt: serverTimestamp(),
@@ -406,13 +417,12 @@ export async function consumeLotsFIFOInTransaction(
         displayName: input.user.displayName ?? null,
         email: input.user.email ?? null,
       },
-    });
-
-    remaining -= take;
-  }
-
-  if (remaining > 0) {
-    throw new Error("Insufficient stock in lots");
+    };
+    if (input.type === "TRANSFER") {
+      movementData.from_warehouse_id = input.warehouse_id;
+      movementData.to_warehouse_id = input.to_warehouse_id || "";
+    }
+    tx.set(movementRef, movementData);
   }
 }
 
@@ -591,42 +601,66 @@ export async function transferStock(input: {
   await runTransaction(db, async (tx) => {
     let remaining = qty;
 
+    const lotSnapshots: Array<{ ref: DocumentReference; id: string; data: Lot }> = [];
     for (const lotInfo of lotRefs) {
-      if (remaining <= 0) break;
       const lotSnap = await tx.get(lotInfo);
       if (!lotSnap.exists()) continue;
-      const lotData = lotSnap.data() as Lot;
-      const lotQty = Number(lotData.quantity || 0);
+      lotSnapshots.push({ ref: lotInfo, id: lotSnap.id, data: lotSnap.data() as Lot });
+    }
+
+    const operations: Array<{
+      ref: DocumentReference;
+      data: Lot;
+      take: number;
+      nextQty: number;
+      destLotRef: DocumentReference;
+      movementRef: DocumentReference;
+    }> = [];
+
+    for (const lotInfo of lotSnapshots) {
+      if (remaining <= 0) break;
+      const lotQty = Number(lotInfo.data.quantity || 0);
       if (lotQty <= 0) continue;
 
       const take = Math.min(lotQty, remaining);
       const nextQty = lotQty - take;
+      operations.push({
+        ref: lotInfo.ref,
+        data: lotInfo.data,
+        take,
+        nextQty,
+        destLotRef: doc(collection(db, COL.lots)),
+        movementRef: doc(collection(db, COL.stockMovements)),
+      });
+      remaining -= take;
+    }
 
-      tx.update(lotInfo.ref, {
-        quantity: nextQty,
+    if (remaining > 0) throw new Error("Insufficient stock in lots");
+
+    for (const op of operations) {
+      tx.update(op.ref, {
+        quantity: op.nextQty,
         updatedAt: serverTimestamp(),
       });
 
-      const destLotRef = doc(collection(db, COL.lots));
-      tx.set(destLotRef, {
-        lot_id: destLotRef.id,
+      tx.set(op.destLotRef, {
+        lot_id: op.destLotRef.id,
         variant_id: input.variant_id,
-        lot_number: lotData.lot_number,
-        expire_date: lotData.expire_date || "",
-        quantity: take,
-        cost_price: Number(lotData.cost_price || 0),
+        lot_number: op.data.lot_number,
+        expire_date: op.data.expire_date || "",
+        quantity: op.take,
+        cost_price: Number(op.data.cost_price || 0),
         warehouse_location: input.to_warehouse_id,
-        import_date: lotData.import_date || new Date().toISOString().slice(0, 10),
+        import_date: op.data.import_date || new Date().toISOString().slice(0, 10),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      const movementRef = doc(collection(db, COL.stockMovements));
-      tx.set(movementRef, {
+      tx.set(op.movementRef, {
         variant_id: input.variant_id,
-        lot_id: destLotRef.id,
+        lot_id: op.destLotRef.id,
         type: "TRANSFER",
-        qty: take,
+        qty: op.take,
         reference: `TRANSFER-${transferRef.id.slice(0, 8)}`,
         note: input.note || "",
         warehouse_id: input.from_warehouse_id,
@@ -641,11 +675,7 @@ export async function transferStock(input: {
           email: input.user.email ?? null,
         },
       });
-
-      remaining -= take;
     }
-
-    if (remaining > 0) throw new Error("Insufficient stock in lots");
 
     tx.set(
       fromStockRef,

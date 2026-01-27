@@ -18,11 +18,17 @@ service cloud.firestore {
     }
 
     function userRole() {
-      return userDoc().data.role;
+      return (userDoc().data.role in ['marketing', 'sales', 'operations', 'management', 'super_admin'])
+        ? userDoc().data.role
+        : userDoc().data.team;
     }
 
     function hasRole(role) {
       return isSignedIn() && userRole() == role;
+    }
+
+    function isSales() {
+      return hasRole('sales');
     }
 
     function isPrivileged() {
@@ -63,6 +69,31 @@ service cloud.firestore {
 
     function canStockWrite() {
       return hasRole('operations') || isPrivileged();
+    }
+
+    function salesLotUpdateAllowed() {
+      return isSales() && changedKeys().hasOnly(['quantity', 'updatedAt']);
+    }
+
+    function salesVariantStockCreateAllowed() {
+      return isSales() && request.resource.data.keys().hasOnly([
+        'variant_id',
+        'warehouse_id',
+        'quantity',
+        'updatedAt'
+      ]);
+    }
+
+    function salesVariantStockUpdateAllowed() {
+      return isSales() && changedKeys().hasOnly(['quantity', 'updatedAt']);
+    }
+
+    function salesVariantUpdateAllowed() {
+      return isSales() && changedKeys().hasOnly(['stock_total', 'updatedAt']);
+    }
+
+    function salesStockMovementCreateAllowed() {
+      return isSales() && request.resource.data.type == 'OUT';
     }
 
     function changedKeys() {
@@ -196,17 +227,21 @@ service cloud.firestore {
 
     match /kna_variants/{variantId} {
       allow read: if canStockReadForOrders();
-      allow create, update, delete: if canStockWrite();
+      allow create, delete: if canStockWrite();
+      allow update: if canStockWrite() || salesVariantUpdateAllowed();
     }
 
     match /kna_lots/{lotId} {
       allow read: if canStockReadForOrders();
-      allow create, update, delete: if canStockWrite();
+      allow create, delete: if canStockWrite();
+      allow update: if canStockWrite() || salesLotUpdateAllowed();
     }
 
     match /kna_variant_stock/{stockId} {
       allow read: if canStockReadForOrders();
-      allow create, update, delete: if canStockWrite();
+      allow create: if canStockWrite() || salesVariantStockCreateAllowed();
+      allow update: if canStockWrite() || salesVariantStockUpdateAllowed();
+      allow delete: if canStockWrite();
     }
 
     match /kna_warehouses/{warehouseId} {
@@ -227,7 +262,7 @@ service cloud.firestore {
 
     match /kna_stock_movements/{movementId} {
       allow read: if canStockRead();
-      allow create: if canStockWrite();
+      allow create: if canStockWrite() || salesStockMovementCreateAllowed();
       allow update, delete: if false;
     }
 
@@ -253,5 +288,3 @@ service cloud.firestore {
     }
   }
 }
-
-

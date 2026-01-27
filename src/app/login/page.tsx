@@ -1,76 +1,35 @@
-"use client";
+﻿"use client";
 
 import { signInWithPopup } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { auth, googleProvider } from "@/lib/firebase";
 import { useAuth } from "@/lib/useAuth";
 import { upsertKnaUser } from "@/lib/stockService";
+import { Fraunces, Noto_Sans_Thai } from "next/font/google";
+import { ShieldCheck, Layers, Sparkles, BadgeCheck } from "lucide-react";
 
-// Floating 3D Particle
-function FloatingParticle({ delay, size, x, y }: { delay: number; size: number; x: number; y: number }) {
-  return (
-    <div
-      className="absolute rounded-full bg-gradient-to-br from-blue-400/30 to-purple-400/30 backdrop-blur-sm animate-float"
-      style={{
-        width: size,
-        height: size,
-        left: `${x}%`,
-        top: `${y}%`,
-        animationDelay: `${delay}s`,
-        animationDuration: `${6 + Math.random() * 4}s`,
-      }}
-    />
-  );
-}
+const displayFont = Fraunces({
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+  display: "swap",
+});
+
+const bodyFont = Noto_Sans_Thai({
+  subsets: ["thai"],
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
+});
 
 export default function LoginPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [isHovering, setIsHovering] = useState(false);
-
-  // Particles data
-  const particles = useRef(
-    Array.from({ length: 20 }, (_, i) => ({
-      id: i,
-      delay: Math.random() * 5,
-      size: 20 + Math.random() * 60,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-    }))
-  ).current;
 
   useEffect(() => {
     if (!loading && user) router.replace("/dashboard");
   }, [loading, user, router]);
-
-  // Mouse tracking for 3D effect
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!cardRef.current || !containerRef.current) return;
-
-    const container = containerRef.current.getBoundingClientRect();
-    const card = cardRef.current.getBoundingClientRect();
-
-    // Calculate position relative to container center
-    const centerX = container.left + container.width / 2;
-    const centerY = container.top + container.height / 2;
-
-    const x = (e.clientX - centerX) / (container.width / 2);
-    const y = (e.clientY - centerY) / (container.height / 2);
-
-    setMousePosition({ x, y });
-  }, []);
-
-  const handleMouseEnter = () => setIsHovering(true);
-  const handleMouseLeave = () => {
-    setIsHovering(false);
-    setMousePosition({ x: 0, y: 0 });
-  };
 
   const onLogin = async () => {
     setError(null);
@@ -86,214 +45,205 @@ export default function LoginPage() {
     }
   };
 
-  // Card transform style based on mouse position
-  const cardStyle = {
-    transform: isHovering
-      ? `perspective(1000px) rotateY(${mousePosition.x * 10}deg) rotateX(${-mousePosition.y * 10}deg) translateZ(20px)`
-      : "perspective(1000px) rotateY(0deg) rotateX(0deg) translateZ(0px)",
-    transition: isHovering ? "transform 0.1s ease-out" : "transform 0.5s ease-out",
-  };
+  const highlights = [
+    { title: "Realtime Stock", value: "99.9%", subtitle: "sync accuracy" },
+    { title: "Audit Ready", value: "24/7", subtitle: "activity trace" },
+    { title: "Role Secure", value: "RBAC", subtitle: "policy based" },
+  ];
 
-  // Glow effect style
-  const glowStyle = {
-    background: isHovering
-      ? `radial-gradient(circle at ${50 + mousePosition.x * 30}% ${50 + mousePosition.y * 30}%, rgba(99, 102, 241, 0.3), transparent 50%)`
-      : "none",
-  };
+  const features = [
+    {
+      title: "สิทธิ์ตามบทบาท",
+      desc: "ควบคุมการเข้าถึงด้วยบทบาทและทีมงาน",
+      Icon: ShieldCheck,
+    },
+    {
+      title: "เชื่อมข้อมูลเรียลไทม์",
+      desc: "ติดตามยอดขายและสต๊อกแบบสด",
+      Icon: Layers,
+    },
+    {
+      title: "พร้อมใช้งานทันที",
+      desc: "เข้าใช้งานด้วย Google Workspace",
+      Icon: BadgeCheck,
+    },
+  ];
 
   return (
     <main
-      ref={containerRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      className="min-h-screen flex items-center justify-center p-6 overflow-hidden relative"
+      className={`${bodyFont.className} min-h-screen relative overflow-hidden`}
       style={{
-        background: "linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%)",
+        background:
+          "radial-gradient(circle at 20% 20%, rgba(16,185,129,0.18), transparent 45%), radial-gradient(circle at 80% 10%, rgba(249,115,22,0.15), transparent 40%), radial-gradient(circle at 50% 80%, rgba(14,116,144,0.14), transparent 45%), linear-gradient(180deg, #f8f5f0 0%, #eef2f7 100%)",
       }}
     >
-      {/* Animated Background Grid */}
       <div
-        className="absolute inset-0 opacity-20"
+        className="absolute inset-0 opacity-60 pointer-events-none"
         style={{
-          backgroundImage: `
-            linear-gradient(rgba(99, 102, 241, 0.3) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(99, 102, 241, 0.3) 1px, transparent 1px)
-          `,
-          backgroundSize: "50px 50px",
-          transform: `translate(${mousePosition.x * 10}px, ${mousePosition.y * 10}px)`,
-          transition: "transform 0.3s ease-out",
-        }}
-      />
-
-      {/* Floating Particles */}
-      {particles.map((p) => (
-        <FloatingParticle key={p.id} {...p} />
-      ))}
-
-      {/* Glowing Orbs */}
-      <div
-        className="absolute w-96 h-96 rounded-full blur-3xl opacity-30 bg-blue-500"
-        style={{
-          top: "20%",
-          left: "10%",
-          transform: `translate(${mousePosition.x * -30}px, ${mousePosition.y * -30}px)`,
-          transition: "transform 0.5s ease-out",
+          backgroundImage:
+            "linear-gradient(120deg, rgba(15,118,110,0.08) 1px, transparent 1px), linear-gradient(300deg, rgba(249,115,22,0.08) 1px, transparent 1px)",
+          backgroundSize: "80px 80px",
         }}
       />
       <div
-        className="absolute w-80 h-80 rounded-full blur-3xl opacity-20 bg-purple-500"
-        style={{
-          bottom: "10%",
-          right: "15%",
-          transform: `translate(${mousePosition.x * 40}px, ${mousePosition.y * 40}px)`,
-          transition: "transform 0.5s ease-out",
-        }}
+        className="absolute -top-20 -right-24 h-80 w-80 rounded-full bg-emerald-200/40 blur-3xl animate-float-slow"
+        aria-hidden="true"
       />
       <div
-        className="absolute w-64 h-64 rounded-full blur-3xl opacity-20 bg-indigo-500"
-        style={{
-          top: "60%",
-          left: "60%",
-          transform: `translate(${mousePosition.x * 20}px, ${mousePosition.y * 20}px)`,
-          transition: "transform 0.5s ease-out",
-        }}
+        className="absolute -bottom-32 -left-10 h-96 w-96 rounded-full bg-orange-200/40 blur-3xl animate-float-slow"
+        aria-hidden="true"
       />
 
-      {/* 3D Login Card */}
-      <div
-        ref={cardRef}
-        style={cardStyle}
-        className="relative w-full max-w-md z-10"
-      >
-        {/* Card Glow Effect */}
-        <div
-          className="absolute -inset-1 rounded-3xl blur-xl opacity-75"
-          style={glowStyle}
-        />
-
-        {/* Glass Card */}
-        <div className="relative rounded-3xl border border-white/10 bg-white/10 backdrop-blur-xl p-8 shadow-2xl overflow-hidden">
-          {/* Inner Glow */}
-          <div
-            className="absolute inset-0 rounded-3xl opacity-50"
-            style={glowStyle}
-          />
-
-          {/* Logo */}
-          <div className="relative flex justify-center mb-6">
-            <div className="h-24 w-48 sm:w-56 rounded-2xl bg-white/95 p-2.5 shadow-xl shadow-slate-900/20 backdrop-blur-sm transform hover:scale-[1.03] transition-transform">
-              <img
-                src="/logo/logo-kna.png"
-                alt="K.N.A. Inter Pharma"
-                className="h-full w-full object-contain"
-              />
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center px-6 py-12">
+        <div className="grid w-full grid-cols-1 gap-10 lg:grid-cols-[1.1fr_0.9fr]">
+          <section className="flex flex-col justify-center gap-8 animate-rise">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-white/70 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800 shadow-sm">
+              <Sparkles className="h-4 w-4" />
+              K.N.A Inter Pharma
             </div>
-          </div>
 
-          {/* Title */}
-          <div className="relative text-center mb-8">
-            <h1 className="text-[20px] font-semibold tracking-[0.14em] text-white">
-              K.N.A. Inter Pharma
-            </h1>
-          </div>
-
-          {/* Error Message */}
-          {error && (
-            <div className="relative mb-6 rounded-xl border border-red-500/30 bg-red-500/10 backdrop-blur-sm p-4 text-sm text-red-300">
-              {error}
-            </div>
-          )}
-
-          {/* Login Button */}
-          <button
-            onClick={onLogin}
-            disabled={working}
-            className="relative w-full group"
-          >
-            <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl blur opacity-70 group-hover:opacity-100 transition-opacity" />
-            <div className="relative flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white font-semibold shadow-lg transform group-hover:scale-[1.02] group-active:scale-[0.98] transition-all disabled:opacity-60">
-              {working ? (
-                <>
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  <span>กำลังเข้าสู่ระบบ...</span>
-                </>
-              ) : (
-                <>
-                  <svg className="w-5 h-5" viewBox="0 0 24 24">
-                    <path
-                      fill="currentColor"
-                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                    />
-                    <path
-                      fill="currentColor"
-                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                    />
-                  </svg>
-                  <span>เข้าสู่ระบบด้วย Google</span>
-                </>
-              )}
-            </div>
-          </button>
-
-          {/* Divider */}
-          <div className="relative flex items-center gap-4 my-6">
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-            <span className="text-white/40 text-xs">หรือ</span>
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-          </div>
-
-          {/* Features */}
-          <div className="relative grid grid-cols-3 gap-3">
-            {[
-              { icon: "📦", label: "Stock" },
-              { icon: "💰", label: "Sales" },
-              { icon: "📊", label: "Reports" },
-            ].map((feature) => (
-              <div
-                key={feature.label}
-                className="flex flex-col items-center gap-1 p-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all cursor-default"
+            <div className="space-y-4">
+              <h1
+                className={`${displayFont.className} text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 leading-tight`}
               >
-                <span className="text-xl">{feature.icon}</span>
-                <span className="text-xs text-white/60">{feature.label}</span>
-              </div>
-            ))}
-          </div>
+                Dashboard for
+                <span className="block text-emerald-700">Sales & Stock Intelligence</span>
+              </h1>
+              <p className="text-base sm:text-lg text-slate-600 max-w-xl">
+                รวมข้อมูลการขาย สต๊อก และรายงานไว้ในจุดเดียว เพื่อการตัดสินใจที่รวดเร็วและปลอดภัย
+              </p>
+            </div>
 
-          {/* Footer */}
-          <p className="relative mt-6 text-center text-xs text-white/40">
-            เข้าสู่ระบบด้วยบัญชี Google ของบริษัท
-          </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {highlights.map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-white/80 bg-white/80 p-4 shadow-sm backdrop-blur"
+                >
+                  <div className="text-xs uppercase tracking-[0.2em] text-slate-400">{item.title}</div>
+                  <div className="mt-2 text-2xl font-semibold text-slate-900">{item.value}</div>
+                  <div className="text-xs text-slate-500">{item.subtitle}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              {features.map((feature, index) => (
+                <div
+                  key={feature.title}
+                  className="rounded-2xl border border-slate-200/70 bg-white/70 p-4 shadow-sm backdrop-blur animate-enter"
+                  style={{ animationDelay: `${0.15 + index * 0.12}s` }}
+                >
+                  <feature.Icon className="h-5 w-5 text-emerald-600" />
+                  <div className="mt-3 text-sm font-semibold text-slate-800">{feature.title}</div>
+                  <div className="mt-1 text-xs text-slate-500">{feature.desc}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="relative flex items-center justify-center">
+            <div className="w-full max-w-md">
+              <div className="rounded-3xl border border-white/70 bg-white/85 p-8 shadow-2xl shadow-emerald-100/60 backdrop-blur-xl animate-enter">
+                <div className="flex items-center justify-center">
+                  <div className="h-20 w-44 rounded-2xl bg-white/95 p-2 shadow-md">
+                    <img
+                      src="/logo/logo-kna.png"
+                      alt="K.N.A. Inter Pharma"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-6 text-center">
+                  <h2 className={`${displayFont.className} text-2xl font-semibold text-slate-900`}>
+                    Secure Sign In
+                  </h2>
+                  <p className="mt-2 text-sm text-slate-500">
+                    ใช้บัญชี Google Workspace ของบริษัทเพื่อเข้าใช้งาน
+                  </p>
+                </div>
+
+                {error && (
+                  <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {error}
+                  </div>
+                )}
+
+                <button
+                  onClick={onLogin}
+                  disabled={working}
+                  className="mt-6 w-full rounded-2xl bg-emerald-600 px-6 py-4 text-sm font-semibold text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {working ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบด้วย Google"}
+                </button>
+
+                <div className="mt-6 flex items-center gap-3 text-xs text-slate-400">
+                  <div className="h-px flex-1 bg-slate-200" />
+                  <span>Trusted Access</span>
+                  <div className="h-px flex-1 bg-slate-200" />
+                </div>
+
+                <div className="mt-4 grid gap-3">
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-sm">
+                    <span className="text-slate-600">System Status</span>
+                    <span className="text-emerald-600 font-semibold">Operational</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white/70 px-4 py-3 text-sm">
+                    <span className="text-slate-600">Last sync</span>
+                    <span className="text-slate-800 font-semibold">Real-time</span>
+                  </div>
+                </div>
+
+                <p className="mt-6 text-center text-xs text-slate-400">
+                  เข้าสู่ระบบแล้วจะถูกตรวจสอบสิทธิ์อัตโนมัติ
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
 
-      {/* CSS Animations */}
       <style jsx global>{`
-        @keyframes float {
+        @keyframes floatSlow {
           0%, 100% {
-            transform: translateY(0px) rotate(0deg);
-            opacity: 0.3;
+            transform: translateY(0px);
           }
           50% {
-            transform: translateY(-30px) rotate(180deg);
-            opacity: 0.6;
+            transform: translateY(-18px);
           }
         }
-        .animate-float {
-          animation: float 8s ease-in-out infinite;
+        @keyframes rise {
+          from {
+            opacity: 0;
+            transform: translateY(16px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0px);
+          }
+        }
+        @keyframes enter {
+          from {
+            opacity: 0;
+            transform: translateY(12px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0px);
+          }
+        }
+        .animate-float-slow {
+          animation: floatSlow 10s ease-in-out infinite;
+        }
+        .animate-rise {
+          animation: rise 0.6s ease-out both;
+        }
+        .animate-enter {
+          animation: enter 0.6s ease-out both;
         }
       `}</style>
     </main>
   );
 }
+

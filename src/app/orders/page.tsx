@@ -83,7 +83,11 @@ export default function OrdersPage() {
       (snap) => {
         setOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Order)));
       },
-      () => setNotice({ type: "error", text: "Failed to load orders" })
+      (error) => {
+        console.error("Failed to load orders:", error);
+        const code = (error as any)?.code ? ` (${(error as any).code})` : "";
+        setNotice({ type: "error", text: `Failed to load orders${code}` });
+      }
     );
 
     const unsubClinics = onSnapshot(
@@ -93,7 +97,11 @@ export default function OrdersPage() {
         const activeClinics = allClinics.filter((c) => (c.isActive ?? true) === true);
         setClinics(activeClinics);
       },
-      () => setNotice({ type: "error", text: "Failed to load clinics" })
+      (error) => {
+        console.error("Failed to load clinics:", error);
+        const code = (error as any)?.code ? ` (${(error as any).code})` : "";
+        setNotice({ type: "error", text: `Failed to load clinics${code}` });
+      }
     );
 
     const unsubProducts = onSnapshot(

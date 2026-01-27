@@ -74,9 +74,8 @@ export function usePermissions() {
     return () => unsub();
   }, [user]);
 
-  const role = isSuperAdmin(userProfile?.email || user?.email)
-    ? "super_admin"
-    : normalizeRole(userProfile?.role);
+  const normalizedRole = normalizeRole(userProfile?.role);
+  const role = normalizedRole ?? (isSuperAdmin(userProfile?.email || user?.email) ? "super_admin" : undefined);
 
   const checkAccess = (feature: Feature, action: Action): boolean => {
     return can(role, feature, action);

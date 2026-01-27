@@ -12,10 +12,10 @@ import {
 import { db } from "@/lib/firebase";
 import { COL } from "@/lib/collections";
 import {
-  consumeLotsFIFOInTransaction,
   getLotRefsForFifo,
   variantStockDocId,
 } from "@/lib/stockService";
+import type { Lot } from "@/lib/stockService";
 
 export type OrderStatus = "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled";
 export type PaymentStatus = "unpaid" | "partial" | "paid";
@@ -109,35 +109,108 @@ export async function createOrder(input: CreateOrderInput) {
   }
 
   await runTransaction(db, async (tx) => {
+    const lotState = new Map<
+      string,
+      { ref: ReturnType<typeof doc>; id: string; data: Lot; qty: number }
+    >();
+
     for (const item of input.items) {
       const lotRefs = lotRefsByVariant[item.variant_id] || [];
-      await consumeLotsFIFOInTransaction(tx, lotRefs, {
-        variant_id: item.variant_id,
-        warehouse_id: input.warehouseId,
-        quantity: item.quantity,
-        reference: orderNumber,
-        note: `ORDER ${orderNumber} - ${input.clinicName}`,
-        user: input.user,
-        type: "OUT",
-      });
+      for (const lotRef of lotRefs) {
+        const key = lotRef.path;
+        if (lotState.has(key)) continue;
+        const snap = await tx.get(lotRef);
+        if (!snap.exists()) continue;
+        const data = snap.data() as Lot;
+        lotState.set(key, {
+          ref: lotRef,
+          id: snap.id,
+          data,
+          qty: Number(data.quantity || 0),
+        });
+      }
+    }
 
-      const variantStockRef = doc(db, COL.variantStock, variantStockDocId(input.warehouseId, item.variant_id));
+    const lotFinalQty = new Map<string, number>();
+    const movementOps: Array<{ ref: ReturnType<typeof doc>; data: Record<string, any> }> = [];
+    const qtyByVariant: Record<string, number> = {};
+
+    for (const item of input.items) {
+      let remaining = Number(item.quantity);
+      const lotRefs = lotRefsByVariant[item.variant_id] || [];
+
+      for (const lotRef of lotRefs) {
+        if (remaining <= 0) break;
+        const state = lotState.get(lotRef.path);
+        if (!state) continue;
+        const currentQty = lotFinalQty.has(lotRef.path) ? lotFinalQty.get(lotRef.path)! : state.qty;
+        if (currentQty <= 0) continue;
+
+        const take = Math.min(currentQty, remaining);
+        const nextQty = currentQty - take;
+        lotFinalQty.set(lotRef.path, nextQty);
+
+        const movementRef = doc(collection(db, COL.stockMovements));
+        movementOps.push({
+          ref: movementRef,
+          data: {
+            variant_id: item.variant_id,
+            lot_id: state.id,
+            type: "OUT",
+            qty: take,
+            reference: orderNumber,
+            note: `ORDER ${orderNumber} - ${input.clinicName}`,
+            warehouse_id: input.warehouseId,
+            user_id: input.user.uid,
+            timestamp: serverTimestamp(),
+            createdAt: serverTimestamp(),
+            createdBy: {
+              uid: input.user.uid,
+              displayName: input.user.displayName ?? null,
+              email: input.user.email ?? null,
+            },
+          },
+        });
+
+        remaining -= take;
+      }
+
+      if (remaining > 0) throw new Error("Insufficient stock in lots");
+      qtyByVariant[item.variant_id] = (qtyByVariant[item.variant_id] || 0) + Number(item.quantity);
+    }
+
+    for (const [key, finalQty] of lotFinalQty.entries()) {
+      const state = lotState.get(key);
+      if (!state) continue;
+      if (state.qty === finalQty) continue;
+      tx.update(state.ref, {
+        quantity: finalQty,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    for (const op of movementOps) {
+      tx.set(op.ref, op.data);
+    }
+
+    for (const [variantId, totalQty] of Object.entries(qtyByVariant)) {
+      const variantStockRef = doc(db, COL.variantStock, variantStockDocId(input.warehouseId, variantId));
       tx.set(
         variantStockRef,
         {
-          variant_id: item.variant_id,
+          variant_id: variantId,
           warehouse_id: input.warehouseId,
-          quantity: increment(-item.quantity),
+          quantity: increment(-totalQty),
           updatedAt: serverTimestamp(),
         },
         { merge: true }
       );
 
-      const variantRef = doc(db, COL.variants, item.variant_id);
+      const variantRef = doc(db, COL.variants, variantId);
       tx.set(
         variantRef,
         {
-          stock_total: increment(-item.quantity),
+          stock_total: increment(-totalQty),
           updatedAt: serverTimestamp(),
         },
         { merge: true }

@@ -56,7 +56,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState(true);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const canManageUsers = can("team", "create") || can("team", "delete");
 
   // Close menu when clicking outside
   useEffect(() => {
@@ -218,13 +217,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {/* Navigation Pills */}
             <nav className="hidden lg:flex items-center gap-1.5">
               <div className="flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/70 p-1 shadow-sm backdrop-blur">
-                {NAV_ITEMS.filter((item) => can(item.feature, "read")).map((item) => {
+                {NAV_ITEMS.map((item) => {
                   const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={[
+                  className={[
                         "relative px-2.5 py-1.5 rounded-full text-[12px] font-medium transition-all duration-200 flex items-center gap-1.5",
                         isActive
                           ? "bg-slate-900 text-white shadow-md shadow-slate-900/10"
@@ -239,8 +238,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </div>
 
               {/* Admin Button - Separate */}
-              {canManageUsers && (
-                <Link
+              <Link
                   href="/admin/users"
                   className={[
                     "ml-1 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wide transition-all duration-200 flex items-center gap-1.5",
@@ -252,21 +250,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <span>👑</span>
                   <span>Admin</span>
                 </Link>
-              )}
 
               {/* Product Showcase Button - Special Design */}
               <Link
-                href="/Product"
-                className={[
+                  href="/Product"
+                  className={[
                   "ml-1 px-3 py-1.5 rounded-full text-[11px] font-semibold uppercase tracking-wide transition-all duration-200 flex items-center gap-1.5 group",
                   pathname.startsWith("/Product")
                     ? "bg-emerald-600 text-white shadow-lg shadow-emerald-500/30"
                     : "bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200/60 hover:border-transparent",
-                ].join(" ")}
-              >
-                <span className="text-base group-hover:animate-pulse">✨</span>
-                <span>Product</span>
-              </Link>
+                  ].join(" ")}
+                >
+                  <span className="text-base group-hover:animate-pulse">✨</span>
+                  <span>Product</span>
+                </Link>
             </nav>
 
             {/* Right Side Actions */}
@@ -427,13 +424,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Mobile Nav */}
         <nav className="lg:hidden flex items-center gap-1 px-4 py-2 overflow-x-auto border-t border-slate-200/70 bg-white/80 backdrop-blur">
-          {NAV_ITEMS.filter((item) => can(item.feature, "read")).map((item) => {
+          {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={[
+                  className={[
                   "shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all",
                   isActive
                     ? "bg-slate-900 text-white shadow-sm"
@@ -454,3 +451,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+
+
+
+
