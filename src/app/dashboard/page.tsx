@@ -28,14 +28,23 @@ function num(n: number) {
   return new Intl.NumberFormat("th-TH").format(n || 0);
 }
 
-function fmtDate(ts: any) {
-  if (!ts) return "-";
-  try {
-    const d: Date = typeof ts?.toDate === "function" ? ts.toDate() : new Date(ts);
-    return d.toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return "-";
+function toDateValue(value: unknown): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (typeof value === "string" || typeof value === "number") {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
   }
+  if (typeof (value as { toDate?: unknown }).toDate === "function") {
+    return (value as { toDate: () => Date }).toDate();
+  }
+  return null;
+}
+
+function fmtDate(ts: unknown) {
+  const d = toDateValue(ts);
+  if (!d) return "-";
+  return d.toLocaleDateString("th-TH", { day: "2-digit", month: "short", year: "numeric" });
 }
 
 function fmtShortDate(d: Date) {
@@ -167,8 +176,8 @@ export default function DashboardPage() {
     const dayMap = new Map(days.map((d) => [d.key, d]));
     for (const m of movements) {
       const raw = m.createdAt || m.timestamp;
-      if (!raw) continue;
-      const date = typeof raw?.toDate === "function" ? raw.toDate() : new Date(raw);
+      const date = toDateValue(raw);
+      if (!date) continue;
       const key = date.toLocaleDateString("en-CA");
       const target = dayMap.get(key);
       if (!target) continue;

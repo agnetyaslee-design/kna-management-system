@@ -42,7 +42,7 @@ export function exportTableToExcel<T extends Record<string, unknown>>(
 ) {
   if (!rows || rows.length === 0) return;
 
-  const columns =
+  const columns: ColumnDef[] =
     options.columns ||
     Object.keys(rows[0]).map((key) => ({ key, label: toTitle(key) }));
   const now = new Date().toLocaleString("th-TH");
